@@ -47,6 +47,11 @@ export function Footer({ screenLabel, onHardReset }: FooterProps) {
         .
       </p>
       <p className={styles.creditVersion}>v{__APP_VERSION__}</p>
+      <p>
+        <a className={styles.homeLink} href="https://nerdygerdy.net/">
+          More from Nerdy Gerdy
+        </a>
+      </p>
       <button type="button" className={styles.settingsBtn} onClick={() => setSettingsOpen(true)}>
         Settings
       </button>
