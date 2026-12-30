@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.6.2] - 2026-12-30
+
+### Security
+
+- Updated the build and test tools to versions with no known vulnerabilities. CI now runs on Node 22,
+  which Vitest 5 needs. Nothing in the game changes.
+
 ## [4.6.0] - 2026-10-07
 
 ### Added
