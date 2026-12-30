@@ -31,6 +31,21 @@
   color: var(--gold-bright);
 }
 
+.homeLink {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 6px 8px;
+  color: var(--gold);
+  text-underline-offset: 2px;
+}
+.homeLink:hover {
+  color: var(--gold-bright);
+}
+.homeLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .settingsBtn {
   margin-top: 10px;
   font-family: var(--font-mono);
