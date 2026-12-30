@@ -33,7 +33,7 @@ npm run test:e2e  # playwright test -- e2e/
 Single test file: `npx vitest run src/engine/__tests__/character.test.ts`.
 Reproduce a CI e2e run exactly: `CI=true npm run test:e2e`.
 
-**Node**: 20.17 locally, CI pins 20.19 exactly. Some devDependencies want >=20.19, so `npm install` prints `EBADENGINE` warnings. Warnings only — install, build and test all work — but if a dependency install starts hard-failing, check that mismatch first.
+**Node**: 22.12 or later, locally and in CI. Vitest 5 does not run on Node 20.
 
 ## Versioning (required)
 

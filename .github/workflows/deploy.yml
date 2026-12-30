@@ -35,11 +35,8 @@ jobs:
       # unchanged; upload-pages-artifact v4 stopped including dotfiles, and `dist/` has none.
       - uses: actions/setup-node@v5
         with:
-          # Pinned to the floor some devDependencies actually want (>=20.19). A bare `20` resolves
-          # to the latest 20.x, which happens to satisfy that today, but locally Node 20.17 prints
-          # EBADENGINE -- pinning removes the discrepancy rather than leaving CI quietly luckier
-          # than a developer's machine.
-          node-version: "20.19"
+          # Vitest 5 needs Node 22.12 or later; Node 20 is past its end of life.
+          node-version: 22
           cache: npm
 
       - run: npm ci
