@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.9.0] - 2026-12-30
+
+### Added
+
+- **A guide for your first dungeon.** A short tip explains each big choice the first time it comes up:
+  doors, monsters ahead, fighting, wounds, torches and treasure. Turn the tips off from any of them,
+  or bring them back in Settings. Players who have already beaten a Boss don't see them.
+
 ## [4.8.0] - 2026-12-30
 
 ### Added

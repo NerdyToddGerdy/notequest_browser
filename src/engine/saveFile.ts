@@ -13,7 +13,8 @@ import {
  * another browser.
  *
  * The file holds both keys: the session and the Graveyard. Leaving the Graveyard out would make a
- * restored save quietly forget every character that died before it.
+ * restored save quietly forget every character that died before it. The guide's record
+ * (`notequest:guide`, which tips have been seen) stays out: it's about this browser's player, not a game.
  */
 export interface SaveFile {
   format: typeof SAVE_FILE_FORMAT;

@@ -34,6 +34,7 @@ import {
 import { rollDie } from "./engine/dice.ts";
 import { clearSession, loadSession, saveSession, type LiveRun } from "./engine/session.ts";
 import { addGraveyardEntry, clearGraveyard, type TownDeathCause } from "./engine/graveyard.ts";
+import { clearGuide } from "./engine/guide.ts";
 import { applyZombieRevival, rollMutation, zombieRevivalHp } from "./engine/mutations.ts";
 
 /** Issue #99: the Sewers' own `DUNGEON_TYPES` roll number -- the Fortress sub-roll names the type
@@ -246,12 +247,13 @@ export default function App() {
     handleNewAdventurer();
   }
 
-  // Settings' "Reset Everything" (issue #50) -- wipes both localStorage keys this app writes to
+  // Settings' "Reset Everything" (issue #50) -- wipes every localStorage key this app writes to
   // and every piece of in-memory state App itself owns, landing back on Character Creation with
   // a totally blank slate: no character, no Graveyard, no dungeon ever found, no World map.
   function handleHardReset() {
     clearSession();
     clearGraveyard();
+    clearGuide();
     setCharacter(null);
     setResources(null);
     setActiveRunId(null);

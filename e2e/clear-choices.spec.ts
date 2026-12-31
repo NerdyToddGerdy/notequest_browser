@@ -203,6 +203,30 @@ for (const { choice, after } of [
   });
 }
 
+test("tips appear once each, can be turned off, and come back from Settings", async ({ page }) => {
+  await enter(page, CLOSED_DOOR, { bossKills: 0 });
+  const tip = page.getByRole("status", { name: "Tip" });
+  await expect(tip).toContainText("Pick a door on the map");
+  await tip.getByRole("button", { name: "Got it" }).click();
+  await expect(tip).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("The Palace of the Secret Horrors").first()).toBeVisible();
+  await expect(tip).toBeHidden();
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Show Tips Again" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(tip).toBeVisible();
+  await tip.getByRole("button", { name: "Turn off tips" }).click();
+  await expect(tip).toBeHidden();
+});
+
+test("a player who has beaten a Boss isn't taught the basics", async ({ page }) => {
+  await enter(page, CLOSED_DOOR); // RESOURCES has one Boss kill
+  await expect(page.getByText("One door is still shut.")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Tip" })).toBeHidden();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -217,5 +241,11 @@ test.describe("on a phone", () => {
       "document.documentElement.scrollWidth - document.documentElement.clientWidth",
     );
     expect(spill).toBe(0);
+  });
+
+  test("the tip about monsters is on screen together with the choice", async ({ page }) => {
+    await enter(page, { monsters: GOBLINS }, { bossKills: 0 });
+    await expect(page.getByText("You don't have to fight.")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: /Move Silently/ })).toBeInViewport({ ratio: 1 });
   });
 });
