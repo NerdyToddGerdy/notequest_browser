@@ -54,6 +54,9 @@
 @media (max-height: 500px) and (orientation: landscape) {
   .page {
     padding-bottom: 24px;
+    /* The sheet's tilted backing pages poke past the edge; don't let that scroll sideways. */
+    overflow-x: clip;
+    overflow-y: visible;
   }
   .tagline {
     display: none;
@@ -123,18 +126,25 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  flex-direction: column;
+  gap: 12px;
 }
 
+/* Beside the map, not over it: as an overlay it covered whichever room you had just walked into. */
 .roomInspectorOverlay {
-  position: absolute;
-  right: 28px;
-  bottom: 28px;
-  width: min(340px, calc(100% - 56px));
-  max-height: min(320px, calc(100% - 56px));
+  flex: 0 0 min(250px, 38%);
+  min-height: 0;
   overflow-y: auto;
-  z-index: 10;
-  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.55));
+}
+@media (max-width: 900px) {
+  .mapArea {
+    flex-direction: column;
+    /* Clears the pinned StatusStrip when scrolled to. */
+    scroll-margin-top: 48px;
+  }
+  .roomInspectorOverlay {
+    flex: none;
+    overflow: visible;
+  }
 }
 
 .combatOverlay {
@@ -144,7 +154,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 12px;
   background: radial-gradient(ellipse at center, rgba(30, 8, 8, 0.4), rgba(10, 4, 4, 0.55));
   transition: background 0.15s ease;
   animation: combatOverlayIn 0.2s ease both;
@@ -155,7 +165,7 @@
   background: rgba(10, 4, 4, 0.06);
 }
 .combatOverlayInner {
-  width: min(480px, 100%);
+  width: min(620px, 100%);
   max-height: 100%;
   overflow-y: auto;
   transition: opacity 0.15s ease;

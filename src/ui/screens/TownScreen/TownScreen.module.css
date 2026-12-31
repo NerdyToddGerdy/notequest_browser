@@ -144,10 +144,10 @@
 .actionTabActive {
   font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
-  font-size: 0.74rem;
-  padding: 8px 12px;
+  font-size: 0.72rem;
+  padding: 8px 9px;
   white-space: nowrap;
   flex-shrink: 0;
   border: 1px solid rgba(42, 32, 22, 0.35);
@@ -403,7 +403,9 @@
     min-height: calc(100dvh - 20px);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto auto;
-    overflow: visible;
+    /* The sheet's tilted backing pages poke past the edge; don't let that scroll sideways. */
+    overflow-x: clip;
+    overflow-y: visible;
   }
   .mainCol,
   .side,

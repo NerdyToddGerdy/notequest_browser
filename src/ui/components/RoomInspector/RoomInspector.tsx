@@ -3,7 +3,11 @@ import type { DungeonState, SegmentState } from "../../../engine/dungeonState.ts
 import { rollDie } from "../../../engine/dice.ts";
 import { TYPE_LABELS } from "../../../data/dungeonTypes.ts";
 import { segmentHasChest } from "../../../engine/dungeonState.ts";
-import { DUNGEON_TABLES, formatMonsterTemplate } from "../../../data/dungeonTables.ts";
+import {
+  DUNGEON_TABLES,
+  formatMonsterTemplate,
+  type TrapEntry,
+} from "../../../data/dungeonTables.ts";
 import { DicePool } from "../DicePool/DicePool.tsx";
 import { revealDelay } from "../../rollTiming.ts";
 import styles from "./RoomInspector.module.css";
@@ -15,12 +19,14 @@ export interface RoomInspectorProps {
     roll: number,
     trapRoll: number | null,
     bladeRoll?: number | null,
+    useWard?: boolean,
   ) => void;
   onRollChest: (
     segId: number,
     dice: [number, number],
     trapRoll: number | null,
     bladeRoll?: number | null,
+    useWard?: boolean,
   ) => void;
   onCollectRemains: (segId: number) => void;
   /** Sewers (issue #30): Room Content 10's metal ladder -- the only way to finish a dungeon that
@@ -30,6 +36,9 @@ export interface RoomInspectorProps {
    * die rolls to decide *which* trap, so the warning lands as an ambush rather than after-the-fact
    * flavor text. */
   onTrapTriggered?: () => void;
+  /** Asks whether to spend a held trap ward on `trap`, then calls back with the answer -- at once,
+   * with false, when there is none to spend (#125). */
+  askWard: (trap: TrapEntry, answer: (useWard: boolean) => void) => void;
 }
 
 // Mirrors the reducer's own `ROLL_CHEST` gate exactly, via the shared helper -- three sources of a
@@ -63,6 +72,7 @@ export function RoomInspector({
   onCollectRemains,
   onClimbOut,
   onTrapTriggered,
+  askWard,
 }: RoomInspectorProps) {
   const [passageDice, setPassageDice] = useState<number[]>([1]);
   const [rollToken, setRollToken] = useState(0);
@@ -83,6 +93,8 @@ export function RoomInspector({
     );
   }
 
+  const closedDoors = seg.doors.filter((door) => !door.opened).length;
+
   function handleSearch() {
     if (revealing || !seg || seg.secretPassageSearched) return;
     // Dwarf: "When you roll to Find Secret Passages, roll two dice and discard the lowest" --
@@ -95,13 +107,13 @@ export function RoomInspector({
     setRollToken((t) => t + 1);
     setRevealing(true);
     window.setTimeout(() => {
-      setRevealing(false);
       const isTrap = roll === 1;
       if (isTrap) onTrapTriggered?.();
       const trapRoll = isTrap ? rollDie() : null;
-      revealBladeThen(trapRoll, setPassageDice, setRollToken, (bladeRoll) =>
-        onRollSecretPassage(seg.id, roll, trapRoll, bladeRoll),
-      );
+      revealBladeThen(trapRoll, setPassageDice, setRollToken, (bladeRoll, useWard) => {
+        setRevealing(false);
+        onRollSecretPassage(seg.id, roll, trapRoll, bladeRoll, useWard);
+      });
     }, revealDelay(dice.length));
   }
 
@@ -113,20 +125,26 @@ export function RoomInspector({
     trapRoll: number | null,
     setDice: (values: number[]) => void,
     bumpToken: (fn: (t: number) => number) => void,
-    apply: (bladeRoll: number | null) => void,
+    apply: (bladeRoll: number | null, useWard: boolean) => void,
   ) {
     const trap =
       trapRoll != null && state.dungeonTypeKey
         ? DUNGEON_TABLES[state.dungeonTypeKey].trap[trapRoll]
         : undefined;
-    if (!trap?.bladeTrap) {
-      apply(null);
+    if (!trap) {
+      apply(null, false);
       return;
     }
-    const bladeRoll = rollDie();
-    setDice([bladeRoll]);
-    bumpToken((t) => t + 1);
-    window.setTimeout(() => apply(bladeRoll), revealDelay(1));
+    askWard(trap, (useWard) => {
+      if (useWard || !trap.bladeTrap) {
+        apply(null, useWard);
+        return;
+      }
+      const bladeRoll = rollDie();
+      setDice([bladeRoll]);
+      bumpToken((t) => t + 1);
+      window.setTimeout(() => apply(bladeRoll, false), revealDelay(1));
+    });
   }
 
   function handleOpenChest() {
@@ -136,13 +154,13 @@ export function RoomInspector({
     setChestRollToken((t) => t + 1);
     setChestRevealing(true);
     window.setTimeout(() => {
-      setChestRevealing(false);
       const isTrap = dice[0] === 1 && dice[1] === 1;
       if (isTrap) onTrapTriggered?.();
       const trapRoll = isTrap ? rollDie() : null;
-      revealBladeThen(trapRoll, setChestDice, setChestRollToken, (bladeRoll) =>
-        onRollChest(seg.id, dice, trapRoll, bladeRoll),
-      );
+      revealBladeThen(trapRoll, setChestDice, setChestRollToken, (bladeRoll, useWard) => {
+        setChestRevealing(false);
+        onRollChest(seg.id, dice, trapRoll, bladeRoll, useWard);
+      });
     }, revealDelay(2));
   }
 
@@ -152,6 +170,12 @@ export function RoomInspector({
         Segment {seg.id} · {TYPE_LABELS[seg.type]}
       </p>
       {seg.flavor && <p className={styles.flavor}>{seg.flavor}</p>}
+      {seg.id === state.currentSegId && state.alive && closedDoors > 0 && (
+        <p className={styles.hint}>
+          {closedDoors === 1 ? "One door is" : `${closedDoors} doors are`} still shut. Pick one on
+          the map to open it.
+        </p>
+      )}
 
       {seg.roomContent && (
         <div className={styles.row}>

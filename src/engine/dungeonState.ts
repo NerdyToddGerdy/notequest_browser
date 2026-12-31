@@ -162,7 +162,11 @@ export interface LogEntryState {
 
 export interface CombatMonsterState {
   id: number;
+  /** The table's own name -- plural for a group ("Goblins"). Rules match against this one. */
   name: string;
+  /** What to call this *one* creature on screen ("Goblin"), when the table prints a plural. Optional
+   * so a fight saved before it existed still loads -- read it through `monsterLabel()`. */
+  label?: string;
   hp: number;
   maxHp: number;
   damage: number;
@@ -748,6 +752,9 @@ export type DungeonAction =
       /** Issue #112: the blade trap's own kill die, pre-rolled by the UI so it can be shown before
        * it lands. Optional -- a caller that doesn't animate lets the reducer roll it. */
       bladeRoll?: number | null;
+      /** Whether a held trap ward (Potion of Luck) is spent on this trap -- the player's call, asked
+       * by the UI once the trap is known (#125). Omitted means yes. */
+      useWard?: boolean;
       lockChoice: LockChoice | null;
     }
   | { type: "OPEN_DOOR"; segId: number; doorIdx: number; roll: number | null; wasNoisy: boolean }
@@ -772,6 +779,9 @@ export type DungeonAction =
       roll: number;
       trapRoll: number | null;
       bladeRoll?: number | null;
+      /** Whether a held trap ward (Potion of Luck) is spent on this trap -- the player's call, asked
+       * by the UI once the trap is known (#125). Omitted means yes. */
+      useWard?: boolean;
     }
   | {
       type: "ROLL_CHEST";
@@ -779,6 +789,9 @@ export type DungeonAction =
       dice: [number, number];
       trapRoll: number | null;
       bladeRoll?: number | null;
+      /** Whether a held trap ward (Potion of Luck) is spent on this trap -- the player's call, asked
+       * by the UI once the trap is known (#125). Omitted means yes. */
+      useWard?: boolean;
     }
   | { type: "COLLECT_REMAINS"; segId: number }
   /** Swaps a found-but-unwielded weapon into the equipped slot, pushing whatever was equipped (if

@@ -108,6 +108,12 @@ export function resolveMonsterCount(count: MonsterCount, rng: RNG = Math.random)
   return total;
 }
 
+/** What to call one creature on screen: "Goblin", not the table's "Goblins". Display only -- every
+ * rule that matches on a monster (tags, kill counts) keeps reading `name`. */
+export function monsterLabel(monster: { name: string; label?: string }): string {
+  return monster.label ?? monster.name;
+}
+
 /** Spawns one CombatMonsterState per instance the table's count resolves to. A dice-counted
  * template (e.g. "1d6 Goblins") uses its `singularName` instead of `name` when the roll actually
  * comes up 1, so a lone Goblin isn't displayed/logged as "Goblins" everywhere its name shows up. */
@@ -121,6 +127,7 @@ export function spawnMonsters(
   return Array.from({ length: n }, () => ({
     id: makeId(),
     name,
+    ...(template.singularName ? { label: template.singularName } : {}),
     hp: template.hp,
     maxHp: template.hp,
     damage: template.damage,

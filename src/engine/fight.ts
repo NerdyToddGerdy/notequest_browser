@@ -4,6 +4,7 @@ import { MUTATION_IDS } from "../data/mutations.ts";
 import {
   checkUndeadRevival,
   HEAL_AMOUNT,
+  monsterLabel,
   parseWeaponFormula,
   resolvePlayerAttack,
   resolveSpellDamage,
@@ -263,6 +264,19 @@ export interface MonsterTurnResult {
   awaitingAbsorption: boolean;
 }
 
+/** What one monster's next strike deals, before shields or armor -- 0 while it is frozen or silenced.
+ * Shared by the monsters' turn and `threat.ts`'s forecast, so the number shown is the number dealt. */
+export function strikeDamage(
+  monster: Pick<
+    CombatMonsterState,
+    "damage" | "bonusDamage" | "silencedTurns" | "skipNextAttack" | "hp"
+  >,
+  combat: Pick<CombatState, "damageReduction">,
+): number {
+  if (monster.silencedTurns > 0 || monster.skipNextAttack || monster.hp <= 0) return 0;
+  return Math.max(0, monster.damage + monster.bonusDamage - combat.damageReduction);
+}
+
 /** One full monster round. Every defensive rule lives here: Poison bypassing armor, Ethereal Body's
  * reduction, Magic Shield, Deathtouch, Paralyze, and the armor-or-HP-or-Hireling choice. */
 export function applyMonsterTurn(
@@ -299,7 +313,7 @@ export function applyMonsterTurn(
     } else if (!monster.skipNextAttack && monster.hp > 0) {
       // Ethereal Body (New Spells, issue #61): "all damage you take is reduced by 1 point," applied
       // per monster hit -- floored at 0, so it can't turn a hit into healing.
-      const dmg = Math.max(0, monster.damage + monster.bonusDamage - combat.damageReduction);
+      const dmg = strikeDamage(monster, combat);
       if (monster.abilities.includes("poison") && !ignoresPoison) {
         poisonDamage += dmg;
       } else {
@@ -482,7 +496,7 @@ export function handleDefeat(
     !bypassRevival && !ignoresAbility(fighter, "undead") && checkUndeadRevival(monster, rng);
   if (revived) {
     monster.hp = 1;
-    log(`${monster.name} rises again with 1 HP!`);
+    log(`${monsterLabel(monster)} rises again with 1 HP!`);
     return;
   }
   if (monster.abilities.includes("loot")) combat.pendingLootRolls += 1;
@@ -494,7 +508,7 @@ export function handleDefeat(
   for (const ability of monster.abilities) {
     fighter.killsByAbility[ability] = (fighter.killsByAbility[ability] ?? 0) + 1;
   }
-  log(`${monster.name} is defeated!`);
+  log(`${monsterLabel(monster)} is defeated!`);
   combat.engulfableBodies += 1; // Slimemen's engulf-for-full-HP -- no Undead exception in the rulebook
   if (fighter.className === "Cook" && !monster.abilities.includes("undead")) {
     fighter.coins += 1;
@@ -513,19 +527,19 @@ function applyAttackEvents(
     switch (event.kind) {
       case "firebreath":
         monster.bonusDamage += 10;
-        log(`${monster.name} draws breath -- its next attack will burn.`);
+        log(`${monsterLabel(monster)} draws breath -- its next attack will burn.`);
         break;
       case "sorcery":
         monster.bonusDamage += event.bonus;
-        log(`${monster.name} weaves a spell -- its next attack hits harder.`);
+        log(`${monsterLabel(monster)} weaves a spell -- its next attack hits harder.`);
         break;
       case "regeneration":
         monster.hp = Math.min(monster.maxHp, monster.hp + event.amount);
-        log(`${monster.name} regenerates ${event.amount} HP.`);
+        log(`${monsterLabel(monster)} regenerates ${event.amount} HP.`);
         break;
       case "deathtouch":
         monster.deathtouchPending = true;
-        log(`${monster.name} reaches for your throat...`);
+        log(`${monsterLabel(monster)} reaches for your throat...`);
         break;
       case "paralyze":
         monster.paralyzePending = Math.max(monster.paralyzePending, event.turns);
@@ -598,12 +612,12 @@ export function fightRound(
     const damage = fighter.advancedClasses.includes("Goblinator")
       ? Math.max(0, atk.selfDestructDamageToPlayer - 2)
       : atk.selfDestructDamageToPlayer;
-    log(`${monster.name} explodes, dealing ${damage} damage to you!`);
+    log(`${monsterLabel(monster)} explodes, dealing ${damage} damage to you!`);
     fighter.hp = Math.max(0, fighter.hp - damage);
   } else if (atk.damageDealt > 0) {
-    log(`You hit ${monster.name} for ${atk.damageDealt} damage.`);
+    log(`You hit ${monsterLabel(monster)} for ${atk.damageDealt} damage.`);
   } else {
-    log(`Your attack fails to harm ${monster.name}.`);
+    log(`Your attack fails to harm ${monsterLabel(monster)}.`);
   }
 
   if (!atk.monsterDefeated) applyAttackEvents(monster, atk.events, log);
@@ -687,9 +701,9 @@ export function hirelingAttack(
   const result = resolveSpellDamage(monster, Math.max(0, roll + damageModifier));
   monster.hp = Math.max(0, monster.hp - result.damageDealt);
   if (result.damageDealt > 0) {
-    log(`${h.name} hits ${monster.name} for ${result.damageDealt} damage.`);
+    log(`${h.name} hits ${monsterLabel(monster)} for ${result.damageDealt} damage.`);
   } else {
-    log(`${h.name}'s attack fails to harm ${monster.name}.`);
+    log(`${h.name}'s attack fails to harm ${monsterLabel(monster)}.`);
   }
   handleDefeat(fighter, combat, monster, rng, log);
 }
@@ -711,8 +725,8 @@ export function animalAttack(
   monster.hp = Math.max(0, monster.hp - result.damageDealt);
   log(
     result.damageDealt > 0
-      ? `Your Snake bites ${monster.name} for ${result.damageDealt} damage.`
-      : `Your Snake's bite fails to harm ${monster.name}.`,
+      ? `Your Snake bites ${monsterLabel(monster)} for ${result.damageDealt} damage.`
+      : `Your Snake's bite fails to harm ${monsterLabel(monster)}.`,
   );
   handleDefeat(fighter, combat, monster, rng, log);
 }
@@ -775,8 +789,8 @@ export function castCombatSpell(
       monster.skipNextAttack = true;
       log(
         result.blocked
-          ? `Cold Ray fails to harm ${monster.name} (${result.blocked}), but it freezes in place.`
-          : `Cold Ray strikes ${monster.name} for ${result.damageDealt} damage, freezing it in place.`,
+          ? `Cold Ray fails to harm ${monsterLabel(monster)} (${result.blocked}), but it freezes in place.`
+          : `Cold Ray strikes ${monsterLabel(monster)} for ${result.damageDealt} damage, freezing it in place.`,
       );
       handleDefeat(fighter, combat, monster, rng, log);
       return true;
@@ -791,8 +805,8 @@ export function castCombatSpell(
       monster.hp = Math.max(0, monster.hp - result.damageDealt);
       log(
         result.blocked
-          ? `${spellName} fails to harm ${monster.name} (${result.blocked}).`
-          : `${spellName} strikes ${monster.name} for ${result.damageDealt} damage.`,
+          ? `${spellName} fails to harm ${monsterLabel(monster)} (${result.blocked}).`
+          : `${spellName} strikes ${monsterLabel(monster)} for ${result.damageDealt} damage.`,
       );
       handleDefeat(fighter, combat, monster, rng, log);
       return true;
@@ -803,7 +817,7 @@ export function castCombatSpell(
       if (!monster) return false;
       const turns = rollDie(rng);
       monster.silencedTurns = turns;
-      log(`You cast Vimes, silencing ${monster.name} for ${turns} turns.`);
+      log(`You cast Vimes, silencing ${monsterLabel(monster)} for ${turns} turns.`);
       return true;
     }
     // Paralyze (Advanced 5, issue #61): Vimes' mechanism, room-wide and at a fixed duration.
@@ -846,8 +860,9 @@ export function castCombatSpell(
       for (const monster of [...combat.monsters]) {
         const result = resolveSpellDamage(monster, damage);
         monster.hp = Math.max(0, monster.hp - result.damageDealt);
-        if (result.blocked) log(`${monster.name} is unharmed (${result.blocked}).`);
-        else if (result.damageDealt > 0) log(`${monster.name} takes ${result.damageDealt} damage.`);
+        if (result.blocked) log(`${monsterLabel(monster)} is unharmed (${result.blocked}).`);
+        else if (result.damageDealt > 0)
+          log(`${monsterLabel(monster)} takes ${result.damageDealt} damage.`);
         handleDefeat(fighter, combat, monster, rng, log);
       }
       return true;

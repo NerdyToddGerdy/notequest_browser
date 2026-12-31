@@ -339,7 +339,7 @@ export type BonusLootEntry =
   | { kind: "armor"; name: string; piece: ArmorPieceKind; maxHp: number; effect?: ItemEffect }
   | { kind: "trinket"; name: string; grantsHp?: number; effect: ItemEffect };
 
-const ABILITY_LABELS: Record<MonsterAbility, string> = {
+export const ABILITY_LABELS: Record<MonsterAbility, string> = {
   stoneskin: "Stoneskin",
   loot: "Loot",
   explosive: "Explosive",

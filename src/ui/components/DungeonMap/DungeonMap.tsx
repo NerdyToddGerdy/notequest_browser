@@ -1,9 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DungeonState, LockChoice, SegmentState } from "../../../engine/dungeonState.ts";
 import { classifyDoorOpen, DIR_VEC, edgePoint, reachableSegIds } from "../../../engine/dungeon.ts";
 import { rollDie } from "../../../engine/dice.ts";
 import { OPEN_DOOR_TABLE, TYPE_LABELS, type SegmentType } from "../../../data/dungeonTypes.ts";
-import { DUNGEON_TABLES } from "../../../data/dungeonTables.ts";
+import { DUNGEON_TABLES, type TrapEntry } from "../../../data/dungeonTables.ts";
 import { Die } from "../Die/Die.tsx";
 import { revealDelay } from "../../rollTiming.ts";
 import { computeMapLayout } from "./layout.ts";
@@ -49,12 +49,16 @@ export interface DungeonMapProps {
     lockChoice: LockChoice | null,
     /** Issue #112: the blade trap's kill die, already shown to the player before this fires. */
     bladeRoll?: number | null,
+    useWard?: boolean,
   ) => void;
   onSelectSegment: (segId: number) => void;
   onSwitchLevel: (levelIndex: number, segId?: number) => void;
   /** Fires the instant a door-lock roll is confirmed as a trap -- before the second die rolls to
    * decide *which* trap, so the warning lands as an ambush rather than after-the-fact flavor text. */
   onTrapTriggered?: () => void;
+  /** Asks whether to spend a held trap ward on `trap`, then calls back with the answer -- at once,
+   * with false, when there is none to spend (#125). */
+  askWard: (trap: TrapEntry, answer: (useWard: boolean) => void) => void;
 }
 
 type DoorFlow =
@@ -79,6 +83,7 @@ export function DungeonMap({
   onSelectSegment,
   onSwitchLevel,
   onTrapTriggered,
+  askWard,
 }: DungeonMapProps) {
   const level = state.levels[state.activeLevel];
   const layout = useMemo(() => computeMapLayout(level ?? { segments: [] }), [level]);
@@ -143,6 +148,51 @@ export function DungeonMap({
     prevScale.current = scale;
     pendingFocalPoint.current = null;
   }, [scale]);
+
+  // The map follows the player: centered on whichever segment they stand in (or the level's first,
+  // when only looking at another level). Opening a door to the left or above moves the canvas's own
+  // origin, so the old scroll offset is carried over first and the glide starts from what was on
+  // screen, not from a jump.
+  const focusSeg = currentSeg ?? level?.segments[0];
+  const lastView = useRef<{ originX: number; originY: number; level: number } | null>(null);
+  const focusX = focusSeg ? focusSeg.x + focusSeg.w / 2 - layout.originX : 0;
+  const focusY = focusSeg ? focusSeg.y + focusSeg.h / 2 - layout.originY : 0;
+  const { originX, originY } = layout;
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const last = lastView.current;
+    const sameLevel = last?.level === state.activeLevel;
+    if (last && sameLevel) {
+      el.scrollLeft += (last.originX - originX) * prevScale.current;
+      el.scrollTop += (last.originY - originY) * prevScale.current;
+    }
+    lastView.current = { originX, originY, level: state.activeLevel };
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({
+      left: focusX * prevScale.current - el.clientWidth / 2,
+      top: focusY * prevScale.current - el.clientHeight / 2,
+      behavior: sameLevel && !still ? "smooth" : "auto",
+    });
+  }, [focusX, focusY, originX, originY, state.activeLevel]);
+  // Re-center when the map's own box changes size: rotating a phone, resizing the window, or the
+  // room panel stepping aside for a fight.
+  const focusPoint = useRef({ x: 0, y: 0 });
+  useLayoutEffect(() => {
+    focusPoint.current = { x: focusX, y: focusY };
+  }, [focusX, focusY]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      el.scrollTo({
+        left: focusPoint.current.x * prevScale.current - el.clientWidth / 2,
+        top: focusPoint.current.y * prevScale.current - el.clientHeight / 2,
+      });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   if (!level) return null;
 
@@ -251,10 +301,9 @@ export function DungeonMap({
           // rolled silently inside the reducer -- so the player saw "a trap!", then a die that
           // wasn't the one that mattered, then a dead character. Show it, like every other
           // consequential roll in this game.
-          const bladeRoll = trap?.bladeTrap ? rollDie() : null;
-          const applyTrap = () => {
-            onResolveLock(segId, doorIdx, doorRoll, trapRoll, null, bladeRoll);
-            const cost = trap?.torchCost ?? 0;
+          const applyTrap = (bladeRoll: number | null, useWard: boolean) => {
+            onResolveLock(segId, doorIdx, doorRoll, trapRoll, null, bladeRoll, useWard);
+            const cost = useWard ? 0 : (trap?.torchCost ?? 0);
             if (cost > 0 && state.torches < cost) {
               setDoorFlow(null); // the Darkness took them -- the door never opens
               return;
@@ -262,8 +311,18 @@ export function DungeonMap({
             // Setting off a trap makes noise -- monsters beyond the door get the first attack.
             proceedToSegment(segId, doorIdx, x, y, true);
           };
-          if (bladeRoll != null) animateDie(bladeRoll, applyTrap);
-          else applyTrap();
+          if (!trap) {
+            applyTrap(null, false);
+            return;
+          }
+          askWard(trap, (useWard) => {
+            if (useWard || !trap.bladeTrap) {
+              applyTrap(null, useWard);
+              return;
+            }
+            const bladeRoll = rollDie();
+            animateDie(bladeRoll, () => applyTrap(bladeRoll, false));
+          });
         });
       } else {
         setDoorFlow({ kind: "lockChoice", segId, doorIdx, x, y, doorRoll });

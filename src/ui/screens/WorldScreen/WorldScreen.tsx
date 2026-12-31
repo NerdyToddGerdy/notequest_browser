@@ -133,6 +133,7 @@ import { PortalPanel } from "../../components/PortalPanel/PortalPanel.tsx";
 import { TownScreen } from "../TownScreen/TownScreen.tsx";
 import { Footer } from "../../components/Footer/Footer.tsx";
 import { HexMap } from "../../components/HexMap/HexMap.tsx";
+import { StatusStrip } from "../../components/StatusStrip/StatusStrip.tsx";
 import { LOCATION_LABEL, type ViewBox } from "../../components/HexMap/hexGeometry.ts";
 import styles from "./WorldScreen.module.css";
 
@@ -365,18 +366,18 @@ export function WorldScreen({
     currentDungeonStatus !== "beaten";
   const dungeonGateCopy =
     currentDungeonStatus === "beaten"
-      ? "the dungeon here has already been cleared."
+      ? "The dungeon here has already been cleared."
       : currentDungeonStatus === "unfinished"
-        ? "your unfinished dungeon is still here."
-        : "a dungeon awaits here.";
+        ? "Your unfinished dungeon is still here."
+        : "A dungeon awaits here.";
   /** Issue #99: the Fortress's own second dungeon. Offered until it's been cleared, exactly like the
    * hex's primary one -- and never in a realm, where dungeons don't operate at all (issue #105). */
   const currentSewers = sewersInfoFor(currentTile);
   const hasSewers = !inRealm && currentSewers != null && currentSewers.status !== "beaten";
   const sewersGateCopy =
     currentSewers?.status === "unfinished"
-      ? "your unfinished business in the sewers is still down there."
-      : "a manhole in the courtyard drops into the sewers below.";
+      ? "Your unfinished business in the sewers is still down there."
+      : "A manhole in the courtyard drops into the sewers below.";
   const culture: CityCulture | null =
     (currentTile?.location && CULTURE_BY_LOCATION[currentTile.location]) || null;
   const besideWater = neighborCoords.some((n) => world.tiles[hexKey(n)]?.terrain === "water");
@@ -1417,196 +1418,206 @@ export function WorldScreen({
   }
 
   return (
-    <div className={styles.page}>
-      <div className={`${styles.leftCol} screen-sheet`}>
-        <header className="screen-wordmark">
-          <h1>
-            <small>GerdQuest</small>
-            Realm of Depths
-          </h1>
-        </header>
+    <>
+      <StatusStrip
+        hp={resources.hp}
+        maxHp={resources.maxHp}
+        torches={resources.torches}
+        coins={resources.coins}
+      />
+      <div className={styles.page}>
+        <div className={`${styles.leftCol} screen-sheet`}>
+          <header className="screen-wordmark">
+            <h1>
+              <small>GerdQuest</small>
+              Realm of Depths
+            </h1>
+          </header>
 
-        <div className={styles.mainCol}>
-          <div className={styles.mapCard}>
-            <HexMap
-              world={world}
-              raceName={character.race.name}
-              selectedHex={selectedHex}
-              neighborCoords={neighborCoords}
-              canTravelTo={canTravelTo}
-              dungeonInfoFor={dungeonInfoFor}
-              onHexClick={handleHexClick}
-              viewBoxOverride={viewBoxOverride}
-              onViewBoxOverrideChange={setViewBoxOverride}
-              focusKey={mapFocusKey}
-              onFocusKeyChange={setMapFocusKey}
-            />
+          <div className={styles.mainCol}>
+            <div className={styles.mapCard}>
+              <HexMap
+                world={world}
+                raceName={character.race.name}
+                selectedHex={selectedHex}
+                neighborCoords={neighborCoords}
+                canTravelTo={canTravelTo}
+                dungeonInfoFor={dungeonInfoFor}
+                onHexClick={handleHexClick}
+                viewBoxOverride={viewBoxOverride}
+                onViewBoxOverrideChange={setViewBoxOverride}
+                focusKey={mapFocusKey}
+                onFocusKeyChange={setMapFocusKey}
+              />
 
-            {/* Events on Travel (issue #91) -- takes the overlay slot outright while pending, since
+              {/* Events on Travel (issue #91) -- takes the overlay slot outright while pending, since
                 it's a genuine interruption (nothing is spent or applied until it's resolved) and
                 inspecting other hexes mid-Event would only invite dispatching actions into it. */}
-            {travelEvent ? (
-              <div className={styles.eventOverlay}>
-                <EventPanel
-                  row={travelEvent.roll.row}
-                  dice={travelEvent.roll.dice}
-                  combat={travelEvent.combat}
-                  hp={resources.hp}
-                  maxHp={resources.maxHp}
-                  weaponName={resources.weapon?.name ?? character.cls.weapon}
-                  weaponFormula={resources.weapon?.formula ?? character.cls.weaponDamage}
-                  resolvedMessage={travelEvent.resolvedMessage}
-                  canIgnore={canIgnoreEvent(resources, travelEvent.roll.terrain)}
-                  ignoreLabel={camouflageSpellName()}
-                  canReroll={canRerollEvent(resources)}
-                  onAccept={handleAcceptEvent}
-                  onIgnore={handleIgnoreEvent}
-                  onReroll={handleRerollEvent}
-                  armor={resources.armor}
-                  spellUses={resources.spellUses}
-                  consumables={resources.consumables}
-                  isRinoceroid={character.race.name === "Rinoceroid"}
-                  isSnakeOwner={resources.animals.includes("Snake")}
-                  onCastSpell={handleEventCastSpell}
-                  onResolveDamage={handleEventResolveDamage}
-                  onHirelingAttack={handleEventHirelingAttack}
-                  onAnimalAttack={handleEventAnimalAttack}
-                  onUseConsumable={handleEventUseConsumable}
-                  onFlee={handleEventFlee}
-                  log={travelEvent.log ?? []}
-                  onAttack={handleEventAttack}
-                  onDismiss={() => setTravelEvent(null)}
-                />
-              </div>
-            ) : (
-              inspectedTile && (
-                <div className={styles.hexInspectorOverlay}>
-                  <HexInspector
-                    terrain={inspectedTile.terrain}
-                    locationLabel={
-                      inspectedTile.location ? LOCATION_LABEL[inspectedTile.location] : ""
-                    }
-                    cityName={inspectedTile.name}
-                    dungeonStatus={dungeonInfoFor(inspectedTile).status}
-                    hasRemains={dungeonInfoFor(inspectedTile).hasRemains}
-                    isCurrentTile={isInspectingCurrentTile}
-                    noAffinity={inspectedNoAffinity}
-                    banned={inspectedBanned}
-                    // City/Fortress hexes handle their own "Enter Dungeon" via TownScreen -- excluded
-                    // here too (even while voluntarily viewing the map from inside one, see "Return
-                    // to the City" below) so there's exactly one entry point for that case, not two.
-                    canEnterDungeon={canEnterDungeon && !inCityOrFortress}
-                    onEnterDungeon={() => onEnterDungeon(false)}
-                    trainableAnimals={isInspectingCurrentTile ? trainableAnimals : []}
-                    resources={resources}
-                    onTrainAnimal={handleTrainAnimal}
-                    trainResultMessage={trainResultMessage}
-                    isEmptyHex={!inRealm && inspectedTile.location === null}
-                    currentBuilding={inspectedTile.building}
-                    raceName={character.race.name}
-                    onBuildBuilding={handleBuildBuilding}
-                    politicalStatus={politicalStatusFor(world, inspectedCoord)}
-                    canRecruitTroopHere={
-                      !inRealm &&
-                      isInspectingCurrentTile &&
-                      canRecruitTroop(resources, world, inspectedCoord, inspectedTile)
-                    }
-                    onRecruitTroop={handleRecruitTroop}
-                    warfareMessage={isInspectingCurrentTile ? attackMessage : null}
-                    inCityOrFortress={inCityOrFortress}
-                    onEnterCity={() => setShowTown(true)}
-                    stored={storedAt(world, inspectedCoord)}
-                    packHasRoom={canWithdraw(resources)}
-                    onDeposit={(list, index) => handleStorage("deposit", list, index)}
-                    onWithdraw={(list, index) => handleStorage("withdraw", list, index)}
-                    canCastFly={canCastFly(resources)}
-                    flyActive={resources.flyActive}
-                    onCastFly={() => onUpdateResources(castFly(resources))}
-                    showForgottenGods={
-                      isInspectingCurrentTile && dungeonTypeKeyFor(inspectedTile) === "ziggurat"
-                    }
-                    canUseForgottenGodsHere={canUseForgottenGods(resources)}
-                    onForgottenGods={handleForgottenGods}
-                    forgottenGodsMessage={isInspectingCurrentTile ? forgottenGodsMessage : null}
-                    eventNote={
-                      // Issue #98: a Volcano's only content is a Volcanic Cave (#30), so it has
-                      // nothing to roll -- but the hex says what's there rather than leaving the
-                      // label inert. Shown for any inspected Volcano, current tile or not; an actual
-                      // arrival note (issue #91's suppressed Event) wins on the tile you're on.
-                      (isInspectingCurrentTile ? (arrivalNote ?? eventNote) : null) ??
-                      (inspectedTile.location
-                        ? LOCATION_EFFECT_NOTES[inspectedTile.location]
-                        : null) ??
-                      null
-                    }
-                    canEnterPortal={isInspectingCurrentTile && inspectedTile.location === "portal"}
-                    portalEstablished={inspectedTile.portalTotal != null}
-                    onEnterPortal={() => setPendingPortalConfirm(true)}
+              {travelEvent ? (
+                <div className={styles.eventOverlay}>
+                  <EventPanel
+                    row={travelEvent.roll.row}
+                    dice={travelEvent.roll.dice}
+                    combat={travelEvent.combat}
+                    hp={resources.hp}
+                    maxHp={resources.maxHp}
+                    weaponName={resources.weapon?.name ?? character.cls.weapon}
+                    weaponFormula={resources.weapon?.formula ?? character.cls.weaponDamage}
+                    resolvedMessage={travelEvent.resolvedMessage}
+                    canIgnore={canIgnoreEvent(resources, travelEvent.roll.terrain)}
+                    ignoreLabel={camouflageSpellName()}
+                    canReroll={canRerollEvent(resources)}
+                    onAccept={handleAcceptEvent}
+                    onIgnore={handleIgnoreEvent}
+                    onReroll={handleRerollEvent}
+                    armor={resources.armor}
+                    spellUses={resources.spellUses}
+                    consumables={resources.consumables}
+                    isRinoceroid={character.race.name === "Rinoceroid"}
+                    isSnakeOwner={resources.animals.includes("Snake")}
+                    onCastSpell={handleEventCastSpell}
+                    onResolveDamage={handleEventResolveDamage}
+                    onHirelingAttack={handleEventHirelingAttack}
+                    onAnimalAttack={handleEventAnimalAttack}
+                    onUseConsumable={handleEventUseConsumable}
+                    onFlee={handleEventFlee}
+                    log={travelEvent.log ?? []}
+                    onAttack={handleEventAttack}
+                    onDismiss={() => setTravelEvent(null)}
                   />
                 </div>
-              )
-            )}
+              ) : (
+                inspectedTile && (
+                  <div className={styles.hexInspectorOverlay}>
+                    <HexInspector
+                      terrain={inspectedTile.terrain}
+                      locationLabel={
+                        inspectedTile.location ? LOCATION_LABEL[inspectedTile.location] : ""
+                      }
+                      cityName={inspectedTile.name}
+                      dungeonStatus={dungeonInfoFor(inspectedTile).status}
+                      hasRemains={dungeonInfoFor(inspectedTile).hasRemains}
+                      isCurrentTile={isInspectingCurrentTile}
+                      noAffinity={inspectedNoAffinity}
+                      banned={inspectedBanned}
+                      // City/Fortress hexes handle their own "Enter Dungeon" via TownScreen -- excluded
+                      // here too (even while voluntarily viewing the map from inside one, see "Return
+                      // to the City" below) so there's exactly one entry point for that case, not two.
+                      canEnterDungeon={canEnterDungeon && !inCityOrFortress}
+                      onEnterDungeon={() => onEnterDungeon(false)}
+                      trainableAnimals={isInspectingCurrentTile ? trainableAnimals : []}
+                      resources={resources}
+                      onTrainAnimal={handleTrainAnimal}
+                      trainResultMessage={trainResultMessage}
+                      isEmptyHex={!inRealm && inspectedTile.location === null}
+                      currentBuilding={inspectedTile.building}
+                      raceName={character.race.name}
+                      onBuildBuilding={handleBuildBuilding}
+                      politicalStatus={politicalStatusFor(world, inspectedCoord)}
+                      canRecruitTroopHere={
+                        !inRealm &&
+                        isInspectingCurrentTile &&
+                        canRecruitTroop(resources, world, inspectedCoord, inspectedTile)
+                      }
+                      onRecruitTroop={handleRecruitTroop}
+                      warfareMessage={isInspectingCurrentTile ? attackMessage : null}
+                      inCityOrFortress={inCityOrFortress}
+                      onEnterCity={() => setShowTown(true)}
+                      stored={storedAt(world, inspectedCoord)}
+                      packHasRoom={canWithdraw(resources)}
+                      onDeposit={(list, index) => handleStorage("deposit", list, index)}
+                      onWithdraw={(list, index) => handleStorage("withdraw", list, index)}
+                      canCastFly={canCastFly(resources)}
+                      flyActive={resources.flyActive}
+                      onCastFly={() => onUpdateResources(castFly(resources))}
+                      showForgottenGods={
+                        isInspectingCurrentTile && dungeonTypeKeyFor(inspectedTile) === "ziggurat"
+                      }
+                      canUseForgottenGodsHere={canUseForgottenGods(resources)}
+                      onForgottenGods={handleForgottenGods}
+                      forgottenGodsMessage={isInspectingCurrentTile ? forgottenGodsMessage : null}
+                      eventNote={
+                        // Issue #98: a Volcano's only content is a Volcanic Cave (#30), so it has
+                        // nothing to roll -- but the hex says what's there rather than leaving the
+                        // label inert. Shown for any inspected Volcano, current tile or not; an actual
+                        // arrival note (issue #91's suppressed Event) wins on the tile you're on.
+                        (isInspectingCurrentTile ? (arrivalNote ?? eventNote) : null) ??
+                        (inspectedTile.location
+                          ? LOCATION_EFFECT_NOTES[inspectedTile.location]
+                          : null) ??
+                        null
+                      }
+                      canEnterPortal={
+                        isInspectingCurrentTile && inspectedTile.location === "portal"
+                      }
+                      portalEstablished={inspectedTile.portalTotal != null}
+                      onEnterPortal={() => setPendingPortalConfirm(true)}
+                    />
+                  </div>
+                )
+              )}
+            </div>
+
+            <p className={styles.scopeNote}>
+              Pick a neighboring hex to travel there, or one further off to see what's known about
+              it. Rocks can't be crossed, and water takes a hired boat, good until you next step
+              ashore.
+            </p>
           </div>
-
-          <p className={styles.scopeNote}>
-            Click a neighboring hex to travel there. Click any other known hex to inspect it. Rocks
-            can't be crossed; Water needs a hired boat first, and only lasts until you step onto dry
-            land again.
-          </p>
         </div>
-      </div>
 
-      <aside className={styles.side}>
-        <CharacterSheet
-          character={character}
-          torches={resources.torches}
-          hp={resources.hp}
-          maxHp={resources.maxHp}
-          coins={resources.coins}
-          treasures={resources.treasures}
-          keys={resources.keys}
-          provisions={resources.provisions}
-          weaponName={resources.weapon?.name}
-          weaponFormula={resources.weapon?.formula}
-          spellUses={resources.spellUses}
-          maxSpellUses={resources.maxSpellUses}
-          monsterKills={resources.monsterKills}
-          killsByName={resources.killsByName}
-          hireling={resources.hireling}
-          animals={resources.animals}
-          mutations={resources.mutations}
-          armLost={resources.armLost}
-          advancedClasses={resources.advancedClasses}
-          curiosities={resources.curiosities}
-          canCastOutOfCombat
-          onCastSpell={(table, spellRoll) =>
-            onUpdateResources(castSpell(resources, table, spellRoll))
-          }
-        />
-      </aside>
+        <aside className={styles.side}>
+          <CharacterSheet
+            character={character}
+            torches={resources.torches}
+            hp={resources.hp}
+            maxHp={resources.maxHp}
+            coins={resources.coins}
+            treasures={resources.treasures}
+            keys={resources.keys}
+            provisions={resources.provisions}
+            weaponName={resources.weapon?.name}
+            weaponFormula={resources.weapon?.formula}
+            spellUses={resources.spellUses}
+            maxSpellUses={resources.maxSpellUses}
+            monsterKills={resources.monsterKills}
+            killsByName={resources.killsByName}
+            hireling={resources.hireling}
+            animals={resources.animals}
+            mutations={resources.mutations}
+            armLost={resources.armLost}
+            advancedClasses={resources.advancedClasses}
+            curiosities={resources.curiosities}
+            canCastOutOfCombat
+            onCastSpell={(table, spellRoll) =>
+              onUpdateResources(castSpell(resources, table, spellRoll))
+            }
+          />
+        </aside>
 
-      {/* Portals (issue #21) -- gated behind a confirmation because "when going through a portal
+        {/* Portals (issue #21) -- gated behind a confirmation because "when going through a portal
           there is no turning back," and one of the sixteen outcomes deletes the character outright. */}
-      {pendingPortalConfirm && (
-        <ConfirmDialog
-          title="Step through the portal?"
-          message={
-            currentTile?.portalTotal != null
-              ? "You have been through this portal before, and know where it comes out."
-              : "There is no turning back, and no telling where you will come out — or whether you will come out at all."
-          }
-          confirmLabel="Step Through"
-          cancelLabel="Stay"
-          onConfirm={handleEnterPortal}
-          onCancel={() => setPendingPortalConfirm(false)}
-        />
-      )}
+        {pendingPortalConfirm && (
+          <ConfirmDialog
+            title="Step through the portal?"
+            message={
+              currentTile?.portalTotal != null
+                ? "You have been through this portal before, and know where it comes out."
+                : "There is no turning back, and no telling where you will come out — or whether you will come out at all."
+            }
+            confirmLabel="Step Through"
+            cancelLabel="Stay"
+            onConfirm={handleEnterPortal}
+            onCancel={() => setPendingPortalConfirm(false)}
+          />
+        )}
 
-      {portalOverlay}
-      {realmOverlay}
-      {locationOverlay}
+        {portalOverlay}
+        {realmOverlay}
+        {locationOverlay}
 
-      <Footer screenLabel="THE WORLD" onHardReset={onHardReset} />
-    </div>
+        <Footer screenLabel="THE WORLD" onHardReset={onHardReset} />
+      </div>
+    </>
   );
 }

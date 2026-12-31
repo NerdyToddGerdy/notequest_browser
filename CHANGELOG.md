@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-12-30
+
+### Added
+
+- **Know what you're walking into.** Meeting monsters quietly now shows what they are, how many there
+  could be, their HP, damage and abilities, what a full round could cost you, and your chance of
+  moving past silently.
+- **See the next blow coming.** In a fight, your health bar marks the damage the monsters will deal
+  next round, and each monster shows what it hits for. Monsters in a group are numbered.
+- **Choose when to use a Potion of Luck** (#125). When a trap goes off you can use the potion (or a
+  Cultist's armor) or face the trap and keep it. It used to be spent on the first trap, however minor.
+- The World map draws its terrain: peaks, pines, reeds, waves and rooftops. A torch marks where you
+  are.
+- On phones, HP, torches and coins stay at the top of the screen.
+
+### Changed
+
+- The dungeon map follows you from room to room.
+- Room and hex details sit beside the map (below it on a phone) instead of covering it.
+- Fights show more monsters at once, and your health stays in view while the list scrolls.
+- The footer is shorter and easier to read, and Town Square's tabs fit on one row.
+
+### Fixed
+
+- The dungeon map can be dragged on a touchscreen.
+- A search or chest can no longer be rolled twice while a blade trap's die is still in the air.
+- A trap that costs torches no longer drops the door you were opening when a ward blocks it.
+- The log calls one monster "Goblin", not "Goblins".
+
 ## [4.7.0] - 2026-12-30
 
 ### Added

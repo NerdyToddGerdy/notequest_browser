@@ -1,0 +1,75 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 4, 4, 0.5);
+}
+.panel {
+  width: min(400px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 18px;
+  background: var(--parchment);
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+.title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--danger);
+}
+.copy {
+  margin: 0 0 14px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.useBtn,
+.keepBtn {
+  flex: 1 1 150px;
+  min-height: 40px;
+  padding: 6px 14px;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.useBtn {
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  border: 1px solid var(--gold);
+}
+.keepBtn {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--ink-soft);
+}
+.useBtn:hover {
+  background: linear-gradient(180deg, #eabb5e, #c69537);
+}
+.keepBtn:hover {
+  background: rgba(42, 32, 22, 0.08);
+}
+.useBtn:focus-visible,
+.keepBtn:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.note {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
