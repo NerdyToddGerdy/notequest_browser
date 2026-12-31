@@ -31,12 +31,15 @@ import { DungeonMap } from "../../components/DungeonMap/DungeonMap.tsx";
 import { LevelTabs } from "../../components/LevelTabs/LevelTabs.tsx";
 import { RoomInspector } from "../../components/RoomInspector/RoomInspector.tsx";
 import { RollLog } from "../../components/RollLog/RollLog.tsx";
+import { GuideTip } from "../../components/GuideTip/GuideTip.tsx";
 import { StatusStrip } from "../../components/StatusStrip/StatusStrip.tsx";
 import { TrapToast } from "../../components/TrapToast/TrapToast.tsx";
 import { TrapWardPrompt } from "../../components/TrapWardPrompt/TrapWardPrompt.tsx";
 import type { TrapEntry } from "../../../data/dungeonTables.ts";
 import { isHarmlessTrap, trapWardIndex } from "../../../engine/dungeonRun/traps.ts";
 import { blocksMoveSilently } from "../../../engine/fight.ts";
+import { currentTip } from "../../../engine/guide.ts";
+import { useGuide } from "../../hooks/useGuide.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog/ConfirmDialog.tsx";
 import { Footer } from "../../components/Footer/Footer.tsx";
 import { revealDelay } from "../../rollTiming.ts";
@@ -296,6 +299,9 @@ export function DungeonScreen({
     !currentSeg.monstersDefeated &&
     !currentSeg.sneakedPast;
 
+  const guide = useGuide(state.bossKills);
+  const tip = guide.off ? null : currentTip(state, pendingRoomEntry, guide.seen);
+
   // Hirelings (issue #25) expire per dungeon trip: a genuinely fresh entry (neither
   // activeDungeon nor resumeDungeon, i.e. the lazy initializer above took its third,
   // createInitialDungeonState branch) spends whatever's in resources.hireling into this run's
@@ -329,18 +335,19 @@ export function DungeonScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  // Records the character in the Graveyard exactly once per death (the effect only re-runs
-  // when `alive` actually flips, not on every render while the death panel stays up). A run
-  // restored after a reload (issue #141) that was already dead was recorded before the reload.
   // Stacked on a phone, the map can be scrolled out of sight when monsters appear on it -- usually
-  // because the last tap was down in the sheet. Bring the fight to the player, not the reverse.
-  const mapAreaRef = useRef<HTMLDivElement>(null);
+  // because the last tap was down in the sheet. Bring the fight to the player, not the reverse --
+  // along with any tip about it, which sits just above the map.
+  const playAreaRef = useRef<HTMLDivElement>(null);
   const facingMonsters = !!state.combat || !!pendingRoomEntry;
   useEffect(() => {
     if (!facingMonsters || !window.matchMedia("(max-width: 900px)").matches) return;
-    mapAreaRef.current?.scrollIntoView({ block: "start" });
+    playAreaRef.current?.scrollIntoView({ block: "start" });
   }, [facingMonsters]);
 
+  // Records the character in the Graveyard exactly once per death (the effect only re-runs
+  // when `alive` actually flips, not on every render while the death panel stays up). A run
+  // restored after a reload (issue #141) that was already dead was recorded before the reload.
   const deathAlreadyRecorded = useRef(restoredDungeon ? !restoredDungeon.alive : false);
   useEffect(() => {
     if (state.alive || deathAlreadyRecorded.current) return;
@@ -546,23 +553,21 @@ export function DungeonScreen({
                   activeLevel={state.activeLevel}
                   onSwitchLevel={(levelIndex) => dispatch({ type: "SWITCH_LEVEL", levelIndex })}
                 />
-                <div className={styles.mapArea} ref={mapAreaRef}>
-                  <DungeonMap
-                    state={state}
-                    onDoorResolved={(segId, doorIdx, roll, wasNoisy) =>
-                      dispatch({ type: "OPEN_DOOR", segId, doorIdx, roll, wasNoisy })
-                    }
-                    onResolveLock={(
-                      segId,
-                      doorIdx,
-                      doorRoll,
-                      trapRoll,
-                      lockChoice,
-                      bladeRoll,
-                      useWard,
-                    ) =>
-                      dispatch({
-                        type: "RESOLVE_DOOR_LOCK",
+                <div className={styles.playArea} ref={playAreaRef}>
+                  {tip && (
+                    <GuideTip
+                      tip={tip}
+                      onDismiss={() => guide.dismiss(tip.id)}
+                      onTurnOff={guide.turnOff}
+                    />
+                  )}
+                  <div className={styles.mapArea}>
+                    <DungeonMap
+                      state={state}
+                      onDoorResolved={(segId, doorIdx, roll, wasNoisy) =>
+                        dispatch({ type: "OPEN_DOOR", segId, doorIdx, roll, wasNoisy })
+                      }
+                      onResolveLock={(
                         segId,
                         doorIdx,
                         doorRoll,
@@ -570,155 +575,168 @@ export function DungeonScreen({
                         lockChoice,
                         bladeRoll,
                         useWard,
-                      })
-                    }
-                    onSelectSegment={(segId) => dispatch({ type: "SELECT_SEGMENT", segId })}
-                    onSwitchLevel={(levelIndex, segId) =>
-                      dispatch({ type: "SWITCH_LEVEL", levelIndex, segId })
-                    }
-                    onTrapTriggered={triggerTrapToast}
-                    askWard={askWard}
-                  />
-                  <TrapToast token={trapToastToken} />
-                  {wardChoice && (
-                    <TrapWardPrompt
-                      trapText={wardChoice.trapText}
-                      wardName={wardChoice.wardName}
-                      onChoose={(useWard) => {
-                        setWardChoice(null);
-                        wardChoice.answer(useWard);
-                      }}
+                      ) =>
+                        dispatch({
+                          type: "RESOLVE_DOOR_LOCK",
+                          segId,
+                          doorIdx,
+                          doorRoll,
+                          trapRoll,
+                          lockChoice,
+                          bladeRoll,
+                          useWard,
+                        })
+                      }
+                      onSelectSegment={(segId) => dispatch({ type: "SELECT_SEGMENT", segId })}
+                      onSwitchLevel={(levelIndex, segId) =>
+                        dispatch({ type: "SWITCH_LEVEL", levelIndex, segId })
+                      }
+                      onTrapTriggered={triggerTrapToast}
+                      askWard={askWard}
                     />
-                  )}
-                  {!state.combat && !pendingRoomEntry && (
-                    <div className={styles.roomInspectorOverlay}>
-                      <RoomInspector
-                        key={state.selectedSegId ?? "none"}
-                        state={state}
-                        onRollSecretPassage={(segId, roll, trapRoll, bladeRoll, useWard) =>
-                          dispatch({
-                            type: "ROLL_SECRET_PASSAGE",
-                            segId,
-                            roll,
-                            trapRoll,
-                            bladeRoll,
-                            useWard,
-                          })
-                        }
-                        onRollChest={(segId, dice, trapRoll, bladeRoll, useWard) =>
-                          dispatch({
-                            type: "ROLL_CHEST",
-                            segId,
-                            dice,
-                            trapRoll,
-                            bladeRoll,
-                            useWard,
-                          })
-                        }
-                        onCollectRemains={(segId) => dispatch({ type: "COLLECT_REMAINS", segId })}
-                        onClimbOut={(segId) => dispatch({ type: "CLIMB_OUT", segId })}
-                        onTrapTriggered={triggerTrapToast}
-                        askWard={askWard}
+                    <TrapToast token={trapToastToken} />
+                    {wardChoice && (
+                      <TrapWardPrompt
+                        trapText={wardChoice.trapText}
+                        wardName={wardChoice.wardName}
+                        onChoose={(useWard) => {
+                          setWardChoice(null);
+                          wardChoice.answer(useWard);
+                        }}
                       />
-                    </div>
-                  )}
-                  {!state.combat && pendingRoomEntry && currentSeg?.monsters && (
-                    <div className={styles.combatOverlay}>
-                      <div className={styles.combatOverlayInner}>
-                        <RoomEntryPrompt
-                          monsters={currentSeg.monsters}
-                          segType={currentSeg.type}
-                          hp={state.hp}
-                          torches={state.torches}
-                          isHalfling={state.raceName === "Halfling"}
-                          hasDog={state.animals.includes("Dog")}
-                          silenceBlocked={blocksMoveSilently(state)}
-                          alerted={!!currentSeg.alerted}
-                          onAttack={() =>
+                    )}
+                    {!state.combat && !pendingRoomEntry && (
+                      <div className={styles.roomInspectorOverlay}>
+                        <RoomInspector
+                          key={state.selectedSegId ?? "none"}
+                          state={state}
+                          onRollSecretPassage={(segId, roll, trapRoll, bladeRoll, useWard) =>
                             dispatch({
-                              type: "RESOLVE_ROOM_ENTRY",
-                              segId: currentSeg.id,
-                              choice: "attack",
+                              type: "ROLL_SECRET_PASSAGE",
+                              segId,
+                              roll,
+                              trapRoll,
+                              bladeRoll,
+                              useWard,
                             })
                           }
-                          onMoveSilently={() =>
+                          onRollChest={(segId, dice, trapRoll, bladeRoll, useWard) =>
                             dispatch({
-                              type: "RESOLVE_ROOM_ENTRY",
-                              segId: currentSeg.id,
-                              choice: "moveSilently",
+                              type: "ROLL_CHEST",
+                              segId,
+                              dice,
+                              trapRoll,
+                              bladeRoll,
+                              useWard,
                             })
                           }
+                          onCollectRemains={(segId) => dispatch({ type: "COLLECT_REMAINS", segId })}
+                          onClimbOut={(segId) => dispatch({ type: "CLIMB_OUT", segId })}
+                          onTrapTriggered={triggerTrapToast}
+                          askWard={askWard}
                         />
                       </div>
-                    </div>
-                  )}
-                  {state.combat && (
-                    <div
-                      className={`${styles.combatOverlay} ${peeking ? styles.peeking : ""}`}
-                      onPointerDown={handlePeekStart}
-                      title="Hold to peek at the map"
-                    >
-                      <div className={styles.combatOverlayInner}>
-                        {pickingTeleport ? (
-                          <TeleportPicker
-                            levels={state.levels}
-                            excludeSegId={state.combat.segId}
-                            onSelect={(levelIndex, segId) => {
-                              dispatch({
-                                type: "CAST_SPELL",
-                                table: "basic",
-                                spellRoll: 3,
-                                destLevel: levelIndex,
-                                destSegId: segId,
-                              });
-                              setPickingTeleport(false);
-                            }}
-                            onCancel={() => setPickingTeleport(false)}
-                          />
-                        ) : (
-                          <CombatPanel
-                            combat={state.combat}
+                    )}
+                    {!state.combat && pendingRoomEntry && currentSeg?.monsters && (
+                      <div className={styles.combatOverlay}>
+                        <div className={styles.combatOverlayInner}>
+                          <RoomEntryPrompt
+                            monsters={currentSeg.monsters}
+                            segType={currentSeg.type}
                             hp={state.hp}
-                            maxHp={state.maxHp}
-                            weaponName={state.weapon?.name ?? character.cls.weapon}
-                            weaponFormula={state.weapon?.formula ?? character.cls.weaponDamage}
-                            armor={state.armor}
-                            spellUses={state.spellUses}
-                            isRinoceroid={character.race.name === "Rinoceroid"}
-                            isSlimemen={character.race.name === "Slimemen"}
-                            isSnakeOwner={state.animals.includes("Snake")}
-                            hasPendingPackItem={!!state.pendingPackItem}
-                            onAttack={(targetId, roll, useHorn) =>
-                              dispatch({ type: "PLAYER_ATTACK", targetId, roll, useHorn })
+                            torches={state.torches}
+                            isHalfling={state.raceName === "Halfling"}
+                            hasDog={state.animals.includes("Dog")}
+                            silenceBlocked={blocksMoveSilently(state)}
+                            alerted={!!currentSeg.alerted}
+                            onAttack={() =>
+                              dispatch({
+                                type: "RESOLVE_ROOM_ENTRY",
+                                segId: currentSeg.id,
+                                choice: "attack",
+                              })
                             }
-                            onCastSpell={(table, spellRoll, targetId) =>
-                              dispatch({ type: "CAST_SPELL", table, spellRoll, targetId })
-                            }
-                            consumables={state.consumables}
-                            onUseConsumable={(index) => dispatch({ type: "USE_CONSUMABLE", index })}
-                            onFlee={() => setPickingTeleport(true)}
-                            onResolveDamage={(absorbWith) =>
-                              dispatch({ type: "RESOLVE_DAMAGE", absorbWith })
-                            }
-                            onEngulfBody={() => dispatch({ type: "ENGULF_BODY" })}
-                            onHirelingAttack={(targetId, roll) =>
-                              dispatch({ type: "HIRELING_ATTACK", targetId, roll })
-                            }
-                            onHirelingExplode={() => dispatch({ type: "HIRELING_EXPLODE" })}
-                            {...(canRideCart
-                              ? {
-                                  onRideCart: () =>
-                                    dispatch({ type: "RIDE_CART", roll: rollDie() }),
-                                }
-                              : {})}
-                            onAnimalAttack={(targetId) =>
-                              dispatch({ type: "ANIMAL_ATTACK", targetId })
+                            onMoveSilently={() =>
+                              dispatch({
+                                type: "RESOLVE_ROOM_ENTRY",
+                                segId: currentSeg.id,
+                                choice: "moveSilently",
+                              })
                             }
                           />
-                        )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                    {state.combat && (
+                      <div
+                        className={`${styles.combatOverlay} ${peeking ? styles.peeking : ""}`}
+                        onPointerDown={handlePeekStart}
+                        title="Hold to peek at the map"
+                      >
+                        <div className={styles.combatOverlayInner}>
+                          {pickingTeleport ? (
+                            <TeleportPicker
+                              levels={state.levels}
+                              excludeSegId={state.combat.segId}
+                              onSelect={(levelIndex, segId) => {
+                                dispatch({
+                                  type: "CAST_SPELL",
+                                  table: "basic",
+                                  spellRoll: 3,
+                                  destLevel: levelIndex,
+                                  destSegId: segId,
+                                });
+                                setPickingTeleport(false);
+                              }}
+                              onCancel={() => setPickingTeleport(false)}
+                            />
+                          ) : (
+                            <CombatPanel
+                              combat={state.combat}
+                              hp={state.hp}
+                              maxHp={state.maxHp}
+                              weaponName={state.weapon?.name ?? character.cls.weapon}
+                              weaponFormula={state.weapon?.formula ?? character.cls.weaponDamage}
+                              armor={state.armor}
+                              spellUses={state.spellUses}
+                              isRinoceroid={character.race.name === "Rinoceroid"}
+                              isSlimemen={character.race.name === "Slimemen"}
+                              isSnakeOwner={state.animals.includes("Snake")}
+                              hasPendingPackItem={!!state.pendingPackItem}
+                              onAttack={(targetId, roll, useHorn) =>
+                                dispatch({ type: "PLAYER_ATTACK", targetId, roll, useHorn })
+                              }
+                              onCastSpell={(table, spellRoll, targetId) =>
+                                dispatch({ type: "CAST_SPELL", table, spellRoll, targetId })
+                              }
+                              consumables={state.consumables}
+                              onUseConsumable={(index) =>
+                                dispatch({ type: "USE_CONSUMABLE", index })
+                              }
+                              onFlee={() => setPickingTeleport(true)}
+                              onResolveDamage={(absorbWith) =>
+                                dispatch({ type: "RESOLVE_DAMAGE", absorbWith })
+                              }
+                              onEngulfBody={() => dispatch({ type: "ENGULF_BODY" })}
+                              onHirelingAttack={(targetId, roll) =>
+                                dispatch({ type: "HIRELING_ATTACK", targetId, roll })
+                              }
+                              onHirelingExplode={() => dispatch({ type: "HIRELING_EXPLODE" })}
+                              {...(canRideCart
+                                ? {
+                                    onRideCart: () =>
+                                      dispatch({ type: "RIDE_CART", roll: rollDie() }),
+                                  }
+                                : {})}
+                              onAnimalAttack={(targetId) =>
+                                dispatch({ type: "ANIMAL_ATTACK", targetId })
+                              }
+                            />
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </>
             )}

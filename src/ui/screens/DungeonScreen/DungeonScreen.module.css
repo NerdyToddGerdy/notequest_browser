@@ -121,6 +121,14 @@
   }
 }
 
+/* The map and any tip above it: what a phone scrolls to when monsters appear. */
+.playArea {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .mapArea {
   position: relative;
   flex: 1;
@@ -136,10 +144,12 @@
   overflow-y: auto;
 }
 @media (max-width: 900px) {
-  .mapArea {
-    flex-direction: column;
+  .playArea {
     /* Clears the pinned StatusStrip when scrolled to. */
     scroll-margin-top: 48px;
+  }
+  .mapArea {
+    flex-direction: column;
   }
   .roomInspectorOverlay {
     flex: none;

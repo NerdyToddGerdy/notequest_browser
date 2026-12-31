@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { importSaveFile } from "../../../engine/saveFile.ts";
 import { downloadSave } from "../../downloadSave.ts";
+import { showTipsAgain } from "../../hooks/useGuide.ts";
 import { ConfirmDialog } from "../ConfirmDialog/ConfirmDialog.tsx";
 import styles from "./SettingsDialog.module.css";
 
@@ -18,6 +19,7 @@ export function SettingsDialog({ onHardReset, onClose }: SettingsDialogProps) {
   const [confirm, setConfirm] = useState<"reset" | "import" | null>(null);
   const [pendingImport, setPendingImport] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tipsBack, setTipsBack] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function handleFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
@@ -114,6 +116,31 @@ export function SettingsDialog({ onHardReset, onClose }: SettingsDialogProps) {
           {error && (
             <p className={styles.error} role="alert">
               {error}
+            </p>
+          )}
+        </section>
+
+        <section className={styles.group}>
+          <h3 className={styles.groupTitle}>Tips</h3>
+          <p className={styles.note}>
+            Short explanations the first time each choice comes up in a dungeon.
+          </p>
+          <div className={styles.row}>
+            <button
+              type="button"
+              className={styles.btn}
+              disabled={tipsBack}
+              onClick={() => {
+                showTipsAgain();
+                setTipsBack(true);
+              }}
+            >
+              Show Tips Again
+            </button>
+          </div>
+          {tipsBack && (
+            <p className={styles.note} role="status">
+              Tips will show in the dungeon again.
             </p>
           )}
         </section>

@@ -1,0 +1,76 @@
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 14px;
+  background: var(--parchment);
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+}
+.text {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.text strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.gotIt,
+.off {
+  font-family: var(--font-display);
+  white-space: nowrap;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.gotIt {
+  min-height: 32px;
+  padding: 4px 16px;
+  font-size: 0.8rem;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  border: 1px solid var(--gold);
+}
+.off {
+  min-height: 26px;
+  padding: 2px 6px;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  background: none;
+  border: none;
+  text-decoration: underline;
+}
+.gotIt:hover {
+  background: linear-gradient(180deg, #eabb5e, #c69537);
+}
+.off:hover {
+  color: var(--ink);
+}
+.gotIt:focus-visible,
+.off:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .tip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .actions {
+    flex-direction: row;
+    align-items: center;
+  }
+  .gotIt,
+  .off {
+    min-height: 40px;
+  }
+}
