@@ -1942,6 +1942,30 @@ describe("RESOLVE_DOOR_LOCK", () => {
     expect(next.armor).toHaveLength(0);
   });
 
+  it("keeps the trapImmunity item, and takes the trap, when the player declines to spend it", () => {
+    const luck = {
+      piece: "wonderItem" as const,
+      hp: 0,
+      maxHp: 0,
+      itemName: "Potion of Luck",
+      effect: { kind: "trapImmunity" as const },
+    };
+    const next = dungeonReducer(
+      { ...doorState(5), hp: 12, armor: [luck] },
+      {
+        type: "RESOLVE_DOOR_LOCK",
+        segId: 1,
+        doorIdx: 0,
+        doorRoll: 1,
+        trapRoll: 2, // palace trap 2: Acid Spout, 5 damage
+        lockChoice: null,
+        useWard: false,
+      },
+    );
+    expect(next.hp).toBe(7);
+    expect(next.armor).toEqual([luck]);
+  });
+
   it("only consumes one trapImmunity item, leaving any others equipped", () => {
     const state = {
       ...doorState(5),

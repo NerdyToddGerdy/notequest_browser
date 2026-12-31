@@ -11,7 +11,7 @@
 @media (max-width: 900px) {
   /* No full-height cell to fill once stacked, so it needs an explicit height again. */
   .mapSvg {
-    height: min(70vh, 560px);
+    height: min(46vh, 480px);
     flex: none;
   }
 }
@@ -62,20 +62,30 @@
   stroke-dasharray: none;
 }
 
-.hexLabel {
-  font-family: var(--font-body);
-  font-size: 8px;
-  fill: var(--parchment);
-  paint-order: stroke;
-  stroke: rgba(0, 0, 0, 0.6);
-  stroke-width: 2px;
-}
-
+/* Ink on the paper, with a parchment halo so it reads over any terrain. */
+.hexLabel,
 .playerLabel {
   font-family: var(--font-display);
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--parchment);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.hexLabel {
   font-size: 9px;
-  letter-spacing: 0.05em;
-  fill: var(--gold-bright);
+}
+.playerLabel {
+  font-size: 10px;
+}
+/* You, as the one lit torch on the map. */
+.playerMarker {
+  fill: var(--torch-core);
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  filter: drop-shadow(0 0 5px var(--torch-mid));
+  pointer-events: none;
 }
 
 .dungeonBadgeUnfinished,

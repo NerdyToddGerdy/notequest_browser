@@ -20,6 +20,7 @@ import {
   TERRAIN_FILL,
   type ViewBox,
 } from "./hexGeometry.ts";
+import { LocationArt, TerrainArt } from "./TerrainArt.tsx";
 import styles from "./HexMap.module.css";
 
 export interface HexMapProps {
@@ -285,8 +286,18 @@ export function HexMap({
                 strokeWidth={isPlayer || isSelected ? 4 : noAffinityHere ? 2.5 : 1.5}
                 strokeDasharray={noAffinityHere && !isPlayer && !isSelected ? "4 2" : undefined}
               />
+              <TerrainArt
+                terrain={tile.terrain}
+                coord={coord}
+                x={pixel.x}
+                y={pixel.y}
+                hasLabel={!!label || isPlayer}
+              />
+              {tile.location && !isPlayer && (
+                <LocationArt kind={tile.location} x={pixel.x} y={pixel.y - 9} />
+              )}
               {label && (
-                <text x={pixel.x} y={pixel.y + 4} textAnchor="middle" className={styles.hexLabel}>
+                <text x={pixel.x} y={pixel.y + 9} textAnchor="middle" className={styles.hexLabel}>
                   {label}
                 </text>
               )}
@@ -347,9 +358,18 @@ export function HexMap({
                 </text>
               )}
               {isPlayer && (
+                <circle
+                  cx={pixel.x}
+                  cy={pixel.y - 9}
+                  r="6"
+                  className={styles.playerMarker}
+                  aria-hidden="true"
+                />
+              )}
+              {isPlayer && (
                 <text
                   x={pixel.x}
-                  y={pixel.y - 14}
+                  y={pixel.y - 19}
                   textAnchor="middle"
                   className={styles.playerLabel}
                 >

@@ -6,6 +6,7 @@
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   background: linear-gradient(180deg, #241a10, #17110a);
   border: 1px solid rgba(0, 0, 0, 0.5);
@@ -43,9 +44,12 @@
 }
 
 .scroll {
-  /* Panned by dragging (see DungeonMap's pointer handlers), so it needs no scrollbar of its own --
-     and on the dungeon page it fills whatever height its cell gives it rather than a fixed 560px. */
-  overflow: hidden;
+  /* Really scrollable, just without the bars: a mouse drags it (see DungeonMap's pointer handlers),
+     but touch panning is the browser's own, and `overflow: hidden` switched that off -- on a phone,
+     any room past the edge of the frame was simply out of reach. */
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: auto;
   flex: 1;
   /* No `height: 100%` -- inside a padded parent that resolves to parent-height *plus* padding,
      which is exactly what pushed the frame's bottom edge off screen. */
@@ -376,5 +380,14 @@
 @media (prefers-reduced-motion: reduce) {
   .typeFinal {
     animation: none;
+  }
+}
+
+/* Stacked, nothing gives the frame a height, so it took the canvas's: taller than the phone itself. */
+@media (max-width: 900px) {
+  .wrap {
+    flex: none;
+    height: min(62dvh, 560px);
+    padding: 8px;
   }
 }

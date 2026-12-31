@@ -112,9 +112,22 @@ export function applyTrapEffect(
   }
 }
 
+/** True for a trap that only makes a noise ("You hear a click, but nothing happens") -- nothing a
+ * ward could stop, so nothing to ask about. */
+export function isHarmlessTrap(trap: TrapEntry): boolean {
+  return Object.entries(trap).every(([field, effect]) => field === "text" || !effect);
+}
+
+/** Index in `armor` of a one-shot item that can cancel a trap (Potion of Luck, a Cultist's armor), or
+ * -1. The UI reads it too, to know whether there is anything to ask about. */
+export function trapWardIndex(state: Pick<DungeonState, "armor">): number {
+  return state.armor.findIndex((piece) => piece.effect?.kind === "trapImmunity");
+}
+
 /**
  * Resolves everything a fired trap does: a trapImmunity item (Potion of Luck, Cultist's
- * [Armor]) blocks the whole trap -- torchCost included -- and is consumed, matching the
+ * [Armor]), if the player chooses to spend it, blocks the whole trap -- torchCost included -- and is
+ * consumed, matching the
  * rulebook's "ignores the next activated trap" / "discard to ignore a trap" phrasing (a one-shot
  * use, not a standing immunity like `ignoresMonsterAbility`). Every `trapImmunity` grant in
  * `dungeonTables.ts` is a Wonder or `grants: "armor"` Magic Item, so only `draft.armor` needs
@@ -127,9 +140,11 @@ export function resolveTrapOutcome(
   rng: RNG,
   /** Issue #112 -- threaded to `applyTrapEffect` so the blade trap's kill die can be animated. */
   bladeRoll?: number | null,
+  /** The player's choice whether to spend the ward on *this* trap (#125). Declining keeps it. */
+  useWard = true,
 ): void {
-  const immunityIndex = draft.armor.findIndex((piece) => piece.effect?.kind === "trapImmunity");
-  if (immunityIndex !== -1) {
+  const immunityIndex = trapWardIndex(draft);
+  if (useWard && immunityIndex !== -1) {
     const item = draft.armor[immunityIndex]!;
     draft.armor.splice(immunityIndex, 1);
     pushLog(

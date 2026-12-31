@@ -59,6 +59,8 @@ The **Master key** ("opens any door in any dungeon") is a standing `ItemEffect`,
 
 All three trap-firing sites (`RESOLVE_DOOR_LOCK`, `ROLL_SECRET_PASSAGE`, `ROLL_CHEST`'s empty-chest trap) funnel through `resolveTrapOutcome()`, which checks a `trapImmunity` item first before falling through to `applyTrapEffect()`. `trapImmunity` blocks the whole trap including torch cost, and is one-shot consumed.
 
+**Spending the ward is the player's call** (#125). `DungeonScreen`'s `askWard()` shows `TrapWardPrompt` once the trap is known and before a blade trap's kill die is rolled; the answer travels as `useWard` on the same three actions, and omitting it means yes. Harmless traps (`isHarmlessTrap()`) never ask and never spend it. The rulebook prints "Ignores the next activated Trap"; choosing _which_ trap is a deliberate reading of it.
+
 **The blade trap's kill die is shown** (#112): a 1-in-6 that ends the run outright was rolled silently inside `applyTrapEffect()` while `DungeonMap` animated the _trap-table_ die — so the sequence read "a trap!", then a die that wasn't the one that mattered, then a dead character. The roll now comes in on the action (`bladeRoll`, beside the existing `trapRoll`) at all three firing sites, animated first by whichever UI fired it. `applyTrapEffect` still rolls its own when none is passed, so tests and non-animating callers are unaffected. **The die is resolved once**, not per-branch — the roll of 1 (death) and the roll of 2 (the arm) are two outcomes of the _same_ die, and re-reading `bladeRoll ?? rollDie(rng)` would roll a second one for any caller that doesn't animate.
 
 ## Combat
@@ -138,6 +140,8 @@ A quiet arrival into a room with monsters no longer auto-starts combat — `fini
 Halfling's "roll two dice, discard the lowest (except Boss)" applies server-side in the same case; Boss rooms never reach `RESOLVE_ROOM_ENTRY` at all. Owning a Dog blocks Move Silently entirely. In a Sewers tunnel, detection is on a 1 _or_ a 2 — composed with Halfling's discard rather than overriding it.
 
 `RoomEntryPrompt` is the UI, rendered in place of `RoomInspector` while pending. Both `DungeonScreen.tsx`/`DungeonMap.tsx` also check `state.alive` directly, since dying to that room's monsters never marks `monstersDefeated` and would otherwise reshow the prompt alongside the death panel.
+
+**Forecasts live in `src/engine/threat.ts`** and never roll: `stealthChance()` (averaged over an unrolled `1d6` count, sharing `detectionThreshold()` with the reducer) and `roundDamage()`, which sums the same `strikeDamage()` that `applyMonsterTurn()` deals. Change a rule there and the number on screen follows.
 
 ### Teleport
 

@@ -2,8 +2,8 @@ import { useState } from "react";
 import type { ArmorPiece, CombatState, Consumable } from "../../../engine/dungeonState.ts";
 import {
   ABILITY_DESCRIPTIONS,
+  ABILITY_LABELS,
   ARMOR_PIECE_LABELS,
-  type MonsterAbility,
 } from "../../../data/dungeonTables.ts";
 import type { SpellTableKey } from "../../../data/types.ts";
 import { HIRELING_BY_NAME } from "../../../data/hirelings.ts";
@@ -11,9 +11,12 @@ import { parseSpellKey, SPELL_TABLE_BY_KEY } from "../../../engine/character.ts"
 import {
   HEAL_AMOUNT,
   KNOWN_CASTABLE_SPELL_NAMES,
+  monsterLabel,
   rollWeaponDamage,
   TARGETED_SPELL_NAMES,
 } from "../../../engine/combat.ts";
+import { strikeDamage } from "../../../engine/fight.ts";
+import { roundDamage } from "../../../engine/threat.ts";
 import { Die } from "../Die/Die.tsx";
 import { HEAL_PREVIEW_MS, revealDelay } from "../../rollTiming.ts";
 import styles from "./CombatPanel.module.css";
@@ -86,27 +89,28 @@ interface KnownSpell {
   uses: number;
 }
 
-const ABILITY_LABELS: Record<MonsterAbility, string> = {
-  stoneskin: "Stoneskin",
-  loot: "Loot",
-  explosive: "Explosive",
-  firebreath: "Firebreath",
-  horde: "Horde",
-  intangible: "Intangible",
-  sorcery: "Sorcery",
-  deathtouch: "Deathtouch",
-  undead: "Undead",
-  necromancy: "Necromancy",
-  weakness: "Weakness",
-  regeneration: "Regeneration",
-  paralyze: "Paralyze",
-  poison: "Poison",
-};
-
-function HpBar({ value, max, kind }: { value: number; max: number; kind: "player" | "monster" }) {
+function HpBar({
+  value,
+  max,
+  kind,
+  incoming = 0,
+}: {
+  value: number;
+  max: number;
+  kind: "player" | "monster";
+  /** Damage on its way: hatched off the end of the fill, so the bar shows what a round costs. */
+  incoming?: number;
+}) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  const atRisk = max > 0 ? (Math.min(incoming, value) / max) * 100 : 0;
   return (
     <div className={styles.hpBar}>
+      {atRisk > 0 && (
+        <div
+          className={styles.hpAtRisk}
+          style={{ left: `${pct - atRisk}%`, width: `${atRisk}%` }}
+        />
+      )}
       <div
         className={kind === "player" ? styles.hpFillPlayer : styles.hpFillMonster}
         style={{ width: `${pct}%` }}
@@ -148,6 +152,19 @@ export function CombatPanel({
    * otherwise the heal and the counter-attack cancel out in a single render and the heal never
    * visibly registers. Null once the real `hp` prop should be shown again. */
   const [healPreviewHp, setHealPreviewHp] = useState<number | null>(null);
+
+  // Numbers a group ("Goblin 3") by its place in the original line-up, so a number stays with its
+  // creature as the others fall.
+  const [firstId] = useState(() => Math.min(...combat.monsters.map((m) => m.id)));
+  const nameCounts = new Map<string, number>();
+  for (const m of combat.monsters) {
+    nameCounts.set(monsterLabel(m), (nameCounts.get(monsterLabel(m)) ?? 0) + 1);
+  }
+  const incoming = roundDamage(combat);
+  const softened =
+    combat.shields.length > 0 ||
+    armor.some((piece) => piece.hp > 0) ||
+    (combat.hireling?.hp ?? 0) > 0;
 
   const paralyzed = combat.paralyzedTurns > 0;
   const awaitingDamageChoice = combat.pendingDamage !== null;
@@ -253,36 +270,48 @@ export function CombatPanel({
 
   return (
     <div className={styles.panel}>
-      <p className={styles.title}>Combat</p>
+      {/* Pinned while the monsters scroll: with six of them, your own health was the first thing to
+          leave the screen. */}
+      <div className={styles.header}>
+        <p className={styles.title}>{combat.isBoss ? "The Dungeon Boss" : "Combat"}</p>
 
-      <div className={styles.playerRow}>
-        <div className={styles.playerLabel}>
-          <span>You</span>
-          <span className={styles.weapon}>
-            {weaponName} ({weaponFormula})
-          </span>
-        </div>
-        <HpBar value={healPreviewHp ?? hp} max={maxHp} kind="player" />
-        <span className={styles.hpText}>
-          {healPreviewHp ?? hp} / {maxHp} HP
-        </span>
-      </div>
-
-      {combat.hireling && (
         <div className={styles.playerRow}>
           <div className={styles.playerLabel}>
-            <span>{combat.hireling.name}</span>
+            <span>You</span>
+            <span className={styles.weapon}>
+              {weaponName} ({weaponFormula})
+            </span>
           </div>
-          <HpBar value={combat.hireling.hp} max={combat.hireling.maxHp} kind="player" />
+          <HpBar value={healPreviewHp ?? hp} max={maxHp} kind="player" incoming={incoming} />
           <span className={styles.hpText}>
-            {combat.hireling.hp} / {combat.hireling.maxHp} HP
+            {healPreviewHp ?? hp} / {maxHp} HP
           </span>
         </div>
-      )}
+
+        {combat.hireling && (
+          <div className={styles.playerRow}>
+            <div className={styles.playerLabel}>
+              <span>{combat.hireling.name}</span>
+            </div>
+            <HpBar value={combat.hireling.hp} max={combat.hireling.maxHp} kind="player" />
+            <span className={styles.hpText}>
+              {combat.hireling.hp} / {combat.hireling.maxHp} HP
+            </span>
+          </div>
+        )}
+
+        {!awaitingDamageChoice && (
+          <p className={incoming >= hp && !softened ? styles.threatDeadly : styles.threat}>
+            {incoming === 0
+              ? "Nothing can strike you this round."
+              : `${combat.monsters.length > 1 ? "If they all strike" : "Its next strike"}: ${incoming} damage${softened ? ", before anything absorbs it" : ""}${incoming >= hp && !softened ? ". That would kill you." : "."}`}
+          </p>
+        )}
+      </div>
 
       {rolling && (
         <div className={styles.dieRow}>
-          <Die value={dieValue} rollToken={rollToken} size={40} />
+          <Die value={dieValue} rollToken={rollToken} size={56} />
         </div>
       )}
 
@@ -290,21 +319,29 @@ export function CombatPanel({
         {combat.monsters.map((monster) => (
           <li key={monster.id} className={styles.monster}>
             <div className={styles.monsterHeader}>
-              <span className={styles.monsterName}>{monster.name}</span>
+              <span className={styles.monsterName}>
+                {monsterLabel(monster)}
+                {(nameCounts.get(monsterLabel(monster)) ?? 0) > 1
+                  ? ` ${monster.id - firstId + 1}`
+                  : ""}
+              </span>
               <span className={styles.hpText}>
                 {monster.hp} / {monster.maxHp} HP
               </span>
             </div>
             <HpBar value={monster.hp} max={monster.maxHp} kind="monster" />
-            {monster.abilities.length > 0 && (
-              <div className={styles.tags}>
-                {monster.abilities.map((ability) => (
-                  <span key={ability} className={styles.tag} title={ABILITY_DESCRIPTIONS[ability]}>
-                    {ABILITY_LABELS[ability]}
-                  </span>
-                ))}
-              </div>
-            )}
+            <div className={styles.tags}>
+              <span className={styles.hits}>
+                {strikeDamage(monster, combat) > 0
+                  ? `Hits for ${strikeDamage(monster, combat)}`
+                  : "Can't strike"}
+              </span>
+              {monster.abilities.map((ability) => (
+                <span key={ability} className={styles.tag} title={ABILITY_DESCRIPTIONS[ability]}>
+                  {ABILITY_LABELS[ability]}
+                </span>
+              ))}
+            </div>
             <div className={styles.monsterActions}>
               <button
                 type="button"

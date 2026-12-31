@@ -35,6 +35,7 @@ import {
   COMBAT_ONLY_SPELL_NAMES,
   HORDE_ORC,
   KNOWN_CASTABLE_SPELL_NAMES,
+  monsterLabel,
   NECROMANCY_SKELETON,
   parseWeaponFormula,
   resolveMonsterCount,
@@ -84,6 +85,7 @@ import {
   finishIfVictorious,
 } from "./dungeonRun/combat.ts";
 import { resolveTrapOutcome } from "./dungeonRun/traps.ts";
+import { detectionThreshold } from "./threat.ts";
 import {
   rewardItemName,
   OGRE_RESTRICTED_REWARD_KINDS,
@@ -233,7 +235,7 @@ export function dungeonReducer(
           const trap = DUNGEON_TABLES[draft.dungeonTypeKey].trap[action.trapRoll];
           if (trap) {
             seg.trapResult = trap.text;
-            resolveTrapOutcome(draft, trap, seg.id, rng, action.bladeRoll);
+            resolveTrapOutcome(draft, trap, seg.id, rng, action.bladeRoll, action.useWard);
             wakeSneakedPastMonsters(draft, seg, rng);
           }
         }
@@ -262,7 +264,7 @@ export function dungeonReducer(
             if (trap) {
               seg.trapResult = trap.text;
               pushLog(draft, trap.text);
-              resolveTrapOutcome(draft, trap, seg.id, rng, action.bladeRoll);
+              resolveTrapOutcome(draft, trap, seg.id, rng, action.bladeRoll, action.useWard);
               wakeSneakedPastMonsters(draft, seg, rng);
             }
           }
@@ -496,7 +498,7 @@ export function dungeonReducer(
           const trap = DUNGEON_TABLES[draft.dungeonTypeKey].trap[action.trapRoll];
           if (!trap) return;
           pushLog(draft, `Segment ${seg.id}: ${trap.text}`);
-          resolveTrapOutcome(draft, trap, seg.id, rng, action.bladeRoll);
+          resolveTrapOutcome(draft, trap, seg.id, rng, action.bladeRoll, action.useWard);
           wakeSneakedPastMonsters(draft, seg, rng);
         } else if (outcome === "locked") {
           if (action.lockChoice === "pickLock") {
@@ -876,7 +878,7 @@ export function dungeonReducer(
         // land 1 or 2 on the die." Everywhere else only a 1 gives you away -- a tunnel you can't see
         // the end of is twice as likely to betray you. Halfling's discard-the-lowest still applies
         // on top, so the two rules compose rather than one overriding the other.
-        const detectOn = seg.type === "tunnel" ? 2 : 1;
+        const detectOn = detectionThreshold(seg.type);
         const detected = Array.from({ length: monsterCount }, () => {
           const rolls = isHalfling ? [rollDie(rng), rollDie(rng)] : [rollDie(rng)];
           return Math.max(...rolls);
@@ -934,9 +936,9 @@ export function dungeonReducer(
             const result = resolveSpellDamage(m, 5);
             m.hp = Math.max(0, m.hp - result.damageDealt);
             if (result.blocked) {
-              pushLog(draft, `${m.name} is unharmed (${result.blocked}).`);
+              pushLog(draft, `${monsterLabel(m)} is unharmed (${result.blocked}).`);
             } else if (result.damageDealt > 0) {
-              pushLog(draft, `${m.name} takes ${result.damageDealt} damage.`);
+              pushLog(draft, `${monsterLabel(m)} takes ${result.damageDealt} damage.`);
             }
             handleMonsterDefeat(draft, combat, m, rng);
           }
@@ -955,7 +957,7 @@ export function dungeonReducer(
         if (weaponBonus?.kind === "instantKillOnRoll" && action.roll === weaponBonus.roll) {
           pushLog(
             draft,
-            `Your ${draft.weapon!.name} strikes true, killing ${monster.name} instantly!`,
+            `Your ${draft.weapon!.name} strikes true, killing ${monsterLabel(monster)} instantly!`,
           );
           monster.hp = 0;
           handleMonsterDefeat(draft, combat, monster, rng);
@@ -985,10 +987,13 @@ export function dungeonReducer(
             const explosionDamage = draft.advancedClasses.includes("Goblinator")
               ? Math.max(0, result.selfDestructDamageToPlayer - 2)
               : result.selfDestructDamageToPlayer;
-            pushLog(draft, `${monster.name} explodes, dealing ${explosionDamage} damage to you!`);
+            pushLog(
+              draft,
+              `${monsterLabel(monster)} explodes, dealing ${explosionDamage} damage to you!`,
+            );
             draft.hp = Math.max(0, draft.hp - explosionDamage);
           } else if (result.damageDealt > 0) {
-            pushLog(draft, `You hit ${monster.name} for ${result.damageDealt} damage.`);
+            pushLog(draft, `You hit ${monsterLabel(monster)} for ${result.damageDealt} damage.`);
           } else {
             const blockedBy = result.events.find(
               (e) => e.kind === "stoneskin" || e.kind === "intangible",
@@ -996,8 +1001,8 @@ export function dungeonReducer(
             pushLog(
               draft,
               blockedBy
-                ? `Your attack fails to harm ${monster.name} (${blockedBy.kind}).`
-                : `Your attack fails to harm ${monster.name}.`,
+                ? `Your attack fails to harm ${monsterLabel(monster)} (${blockedBy.kind}).`
+                : `Your attack fails to harm ${monsterLabel(monster)}.`,
             );
           }
           monster.hp = Math.max(0, monster.hp - result.damageDealt);
@@ -1008,7 +1013,7 @@ export function dungeonReducer(
               const healed = Math.min(lifesteal.amount, draft.maxHp - draft.hp);
               if (healed > 0) {
                 draft.hp += healed;
-                pushLog(draft, `Your weapon drains ${healed} HP from ${monster.name}.`);
+                pushLog(draft, `Your weapon drains ${healed} HP from ${monsterLabel(monster)}.`);
               }
             }
           }
@@ -1045,43 +1050,43 @@ export function dungeonReducer(
                 if (ignoresAbility(draft, "firebreath")) {
                   pushLog(
                     draft,
-                    `${monster.name} breathes fire, but your weapon shields you from the flames.`,
+                    `${monsterLabel(monster)} breathes fire, but your weapon shields you from the flames.`,
                   );
                 } else {
                   monster.bonusDamage += 10;
                   pushLog(
                     draft,
-                    `${monster.name} breathes fire, readying a scorching counterattack!`,
+                    `${monsterLabel(monster)} breathes fire, readying a scorching counterattack!`,
                   );
                 }
               } else if (event.kind === "sorcery") {
                 monster.bonusDamage += event.bonus;
                 pushLog(
                   draft,
-                  `${monster.name} casts a spell, empowering its next attack by ${event.bonus}!`,
+                  `${monsterLabel(monster)} casts a spell, empowering its next attack by ${event.bonus}!`,
                 );
               } else if (event.kind === "deathtouch") {
                 if (ignoresAbility(draft, "deathtouch")) {
                   pushLog(
                     draft,
-                    `${monster.name}'s touch turns deathly cold, but your ward protects you.`,
+                    `${monsterLabel(monster)}'s touch turns deathly cold, but your ward protects you.`,
                   );
                 } else {
                   monster.deathtouchPending = true;
-                  pushLog(draft, `${monster.name}'s touch turns deathly cold...`);
+                  pushLog(draft, `${monsterLabel(monster)}'s touch turns deathly cold...`);
                 }
               } else if (event.kind === "regeneration") {
                 monster.hp = Math.min(monster.maxHp, monster.hp + event.amount);
-                pushLog(draft, `${monster.name} regenerates ${event.amount} HP.`);
+                pushLog(draft, `${monsterLabel(monster)} regenerates ${event.amount} HP.`);
               } else if (event.kind === "paralyze") {
                 if (ignoresAbility(draft, "paralyze")) {
                   pushLog(
                     draft,
-                    `${monster.name} prepares a paralyzing strike, but your ward protects you.`,
+                    `${monsterLabel(monster)} prepares a paralyzing strike, but your ward protects you.`,
                   );
                 } else {
                   monster.paralyzePending = event.turns;
-                  pushLog(draft, `${monster.name} prepares a paralyzing strike!`);
+                  pushLog(draft, `${monsterLabel(monster)} prepares a paralyzing strike!`);
                 }
               }
             }
@@ -1161,14 +1166,14 @@ export function dungeonReducer(
         if (result.damageDealt > 0) {
           pushLog(
             draft,
-            `${combat.hireling.name} hits ${monster.name} for ${result.damageDealt} damage.`,
+            `${combat.hireling.name} hits ${monsterLabel(monster)} for ${result.damageDealt} damage.`,
           );
         } else {
           pushLog(
             draft,
             result.blocked
-              ? `${combat.hireling.name}'s attack fails to harm ${monster.name} (${result.blocked}).`
-              : `${combat.hireling.name}'s attack fails to harm ${monster.name}.`,
+              ? `${combat.hireling.name}'s attack fails to harm ${monsterLabel(monster)} (${result.blocked}).`
+              : `${combat.hireling.name}'s attack fails to harm ${monsterLabel(monster)}.`,
           );
         }
 
@@ -1208,13 +1213,16 @@ export function dungeonReducer(
         const result = resolveSpellDamage(monster, ANIMAL_BY_NAME.Snake!.damage);
         monster.hp = Math.max(0, monster.hp - result.damageDealt);
         if (result.damageDealt > 0) {
-          pushLog(draft, `Your Snake bites ${monster.name} for ${result.damageDealt} damage.`);
+          pushLog(
+            draft,
+            `Your Snake bites ${monsterLabel(monster)} for ${result.damageDealt} damage.`,
+          );
         } else {
           pushLog(
             draft,
             result.blocked
-              ? `Your Snake's bite fails to harm ${monster.name} (${result.blocked}).`
-              : `Your Snake's bite fails to harm ${monster.name}.`,
+              ? `Your Snake's bite fails to harm ${monsterLabel(monster)} (${result.blocked}).`
+              : `Your Snake's bite fails to harm ${monsterLabel(monster)}.`,
           );
         }
 
@@ -1249,9 +1257,9 @@ export function dungeonReducer(
           const result = resolveSpellDamage(monster, 5);
           monster.hp = Math.max(0, monster.hp - result.damageDealt);
           if (result.blocked) {
-            pushLog(draft, `${monster.name} is unharmed (${result.blocked}).`);
+            pushLog(draft, `${monsterLabel(monster)} is unharmed (${result.blocked}).`);
           } else if (result.damageDealt > 0) {
-            pushLog(draft, `${monster.name} takes ${result.damageDealt} damage.`);
+            pushLog(draft, `${monsterLabel(monster)} takes ${result.damageDealt} damage.`);
           }
           handleMonsterDefeat(draft, combat, monster, rng);
         }
@@ -1295,9 +1303,9 @@ export function dungeonReducer(
           const result = resolveSpellDamage(monster, damage);
           monster.hp = Math.max(0, monster.hp - result.damageDealt);
           if (result.blocked) {
-            pushLog(draft, `${monster.name} is unharmed (${result.blocked}).`);
+            pushLog(draft, `${monsterLabel(monster)} is unharmed (${result.blocked}).`);
           } else if (result.damageDealt > 0) {
-            pushLog(draft, `${monster.name} takes ${result.damageDealt} damage.`);
+            pushLog(draft, `${monsterLabel(monster)} takes ${result.damageDealt} damage.`);
           }
           handleMonsterDefeat(draft, combat, monster, rng);
         }

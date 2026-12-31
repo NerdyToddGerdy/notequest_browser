@@ -22,7 +22,7 @@ import {
   ignoredAbilities as fightIgnoredAbilities,
   ignoresAbility as fightIgnoresAbility,
 } from "../fight.ts";
-import { checkUndeadRevival, rollLoot, spawnMonsters } from "../combat.ts";
+import { checkUndeadRevival, monsterLabel, rollLoot, spawnMonsters } from "../combat.ts";
 import {
   type CombatMonsterState,
   type CombatState,
@@ -261,7 +261,7 @@ export function handleMonsterDefeat(
     !bypassRevival && !ignoresAbility(draft, "undead") && checkUndeadRevival(monster, rng);
   if (revived) {
     monster.hp = 1;
-    pushLog(draft, `${monster.name} rises again with 1 HP!`);
+    pushLog(draft, `${monsterLabel(monster)} rises again with 1 HP!`);
   } else {
     if (monster.abilities.includes("loot")) combat.pendingLootRolls += 1;
     combat.monsters = combat.monsters.filter((m) => m.id !== monster.id);
@@ -272,7 +272,7 @@ export function handleMonsterDefeat(
     for (const ability of monster.abilities) {
       draft.killsByAbility[ability] = (draft.killsByAbility[ability] ?? 0) + 1;
     }
-    pushLog(draft, `${monster.name} is defeated!`);
+    pushLog(draft, `${monsterLabel(monster)} is defeated!`);
 
     combat.engulfableBodies += 1; // Slimemen's engulf-for-full-HP -- no Undead exception in the rulebook
     if (draft.className === "Cook" && !monster.abilities.includes("undead")) {

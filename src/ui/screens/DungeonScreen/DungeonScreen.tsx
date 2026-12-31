@@ -31,7 +31,12 @@ import { DungeonMap } from "../../components/DungeonMap/DungeonMap.tsx";
 import { LevelTabs } from "../../components/LevelTabs/LevelTabs.tsx";
 import { RoomInspector } from "../../components/RoomInspector/RoomInspector.tsx";
 import { RollLog } from "../../components/RollLog/RollLog.tsx";
+import { StatusStrip } from "../../components/StatusStrip/StatusStrip.tsx";
 import { TrapToast } from "../../components/TrapToast/TrapToast.tsx";
+import { TrapWardPrompt } from "../../components/TrapWardPrompt/TrapWardPrompt.tsx";
+import type { TrapEntry } from "../../../data/dungeonTables.ts";
+import { isHarmlessTrap, trapWardIndex } from "../../../engine/dungeonRun/traps.ts";
+import { blocksMoveSilently } from "../../../engine/fight.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog/ConfirmDialog.tsx";
 import { Footer } from "../../components/Footer/Footer.tsx";
 import { revealDelay } from "../../rollTiming.ts";
@@ -223,6 +228,22 @@ export function DungeonScreen({
    * TrapToast stays unmounted until the first one. */
   const [trapToastToken, setTrapToastToken] = useState(0);
   const triggerTrapToast = () => setTrapToastToken((t) => t + 1);
+  /** A trap that has fired while the player holds something that could stop it, waiting on whether to
+   * spend it (#125). The rolled trap isn't in game state yet -- `answer` carries on resolving it. */
+  const [wardChoice, setWardChoice] = useState<{
+    trapText: string;
+    wardName: string;
+    answer: (useWard: boolean) => void;
+  } | null>(null);
+  function askWard(trap: TrapEntry, answer: (useWard: boolean) => void) {
+    const ward = state.armor[trapWardIndex(state)];
+    // A trap that does nothing isn't worth a question, or the ward.
+    if (!ward || isHarmlessTrap(trap)) {
+      answer(false);
+      return;
+    }
+    setWardChoice({ trapText: trap.text, wardName: ward.itemName ?? "your ward", answer });
+  }
   /** True while the player is holding a pointer down outside the combat card itself (see
    * handlePeekStart) -- fades the card and backdrop out so the map beneath is fully visible
    * without actually leaving or pausing the fight. */
@@ -311,6 +332,15 @@ export function DungeonScreen({
   // Records the character in the Graveyard exactly once per death (the effect only re-runs
   // when `alive` actually flips, not on every render while the death panel stays up). A run
   // restored after a reload (issue #141) that was already dead was recorded before the reload.
+  // Stacked on a phone, the map can be scrolled out of sight when monsters appear on it -- usually
+  // because the last tap was down in the sheet. Bring the fight to the player, not the reverse.
+  const mapAreaRef = useRef<HTMLDivElement>(null);
+  const facingMonsters = !!state.combat || !!pendingRoomEntry;
+  useEffect(() => {
+    if (!facingMonsters || !window.matchMedia("(max-width: 900px)").matches) return;
+    mapAreaRef.current?.scrollIntoView({ block: "start" });
+  }, [facingMonsters]);
+
   const deathAlreadyRecorded = useRef(restoredDungeon ? !restoredDungeon.alive : false);
   useEffect(() => {
     if (state.alive || deathAlreadyRecorded.current) return;
@@ -404,388 +434,448 @@ export function DungeonScreen({
   }
 
   return (
-    <div className={styles.page}>
-      <div className={`${styles.leftCol} screen-sheet`}>
-        <header className="screen-wordmark">
-          <h1>
-            <small>GerdQuest</small>
-            Realm of Depths
-          </h1>
-        </header>
+    <>
+      {hasDungeon && (
+        <StatusStrip
+          hp={state.hp}
+          maxHp={state.maxHp}
+          torches={state.torches}
+          coins={state.coins}
+        />
+      )}
+      <div className={styles.page}>
+        <div className={`${styles.leftCol} screen-sheet`}>
+          <header className="screen-wordmark">
+            <h1>
+              <small>GerdQuest</small>
+              Realm of Depths
+            </h1>
+          </header>
 
-        <div className={styles.mainCol}>
-          {(!hasDungeon || bossDefeated) && (
-            <main className={styles.sheet}>
-              <div className={styles.sheetInner}>
-                <span className={styles.sheetLabel}>Dungeon Log</span>
+          <div className={styles.mainCol}>
+            {(!hasDungeon || bossDefeated) && (
+              <main className={styles.sheet}>
+                <div className={styles.sheetInner}>
+                  <span className={styles.sheetLabel}>Dungeon Log</span>
 
-                {!hasDungeon && (
-                  <section>
-                    <h2 className={styles.trackTitle}>
-                      <span className={styles.dieBadge}>1d6 + 3×3d6</span>Roll for Dungeon
-                    </h2>
-                    <p className={styles.gateCopy}>
-                      One die picks the dungeon&apos;s type; nine more — three per column — shape
-                      its name. The dungeon is built as you explore it, door by door, from here on
-                      out.
-                    </p>
-                    <div className={styles.diceRow}>
-                      <DicePool values={diceValues} rollToken={diceRollToken} />
-                    </div>
-                    {/* Issue #92: entering costs a torch, so blocking here beats letting the reducer
+                  {!hasDungeon && (
+                    <section>
+                      <h2 className={styles.trackTitle}>
+                        <span className={styles.dieBadge}>1d6 + 3×3d6</span>Roll for Dungeon
+                      </h2>
+                      <p className={styles.gateCopy}>
+                        One die picks the dungeon&apos;s type; nine more — three per column — shape
+                        its name. The dungeon is built as you explore it, door by door, from here on
+                        out.
+                      </p>
+                      <div className={styles.diceRow}>
+                        <DicePool values={diceValues} rollToken={diceRollToken} />
+                      </div>
+                      {/* Issue #92: entering costs a torch, so blocking here beats letting the reducer
                         kill them on the threshold -- especially for a Miner, whose whole ability is
                         surviving an empty torch bag. */}
-                    {state.torches < 1 && (
-                      <p className={styles.gateCopy}>
-                        You have no torches. Go back to town and buy one before entering the dark.
-                      </p>
-                    )}
-                    <div className={styles.headerActions}>
-                      <button
-                        className={styles.rollBtn}
-                        type="button"
-                        disabled={rollingDungeon || state.torches < 1}
-                        onClick={handleRollDungeon}
-                      >
-                        Roll for Dungeon
-                      </button>
-                      <button
-                        className={styles.ghostBtn}
-                        type="button"
-                        disabled={rollingDungeon}
-                        onClick={() => onReturnToTown(runId, state)}
-                      >
-                        Back to Town
-                      </button>
-                    </div>
-                  </section>
-                )}
-
-                {state.alive && bossDefeated && (
-                  <div className={styles.victoryPanel}>
-                    <p className={styles.victoryTitle}>
-                      {state.exitUsed ? "Out, and Breathing Air" : "The Dungeon Boss Falls"}
-                    </p>
-                    <p>
-                      {state.exitUsed
-                        ? `${character.name} climbs the ladder and shoulders the manhole aside. Whatever is still down there can stay there.`
-                        : `${character.name} stands victorious over the dungeon's master. The depths grow quiet.`}
-                    </p>
-                    {state.noExit ? (
-                      <>
-                        <p>
-                          A Portal stands open where the Boss fell — the only way out of this place.
+                      {state.torches < 1 && (
+                        <p className={styles.gateCopy}>
+                          You have no torches. Go back to town and buy one before entering the dark.
                         </p>
+                      )}
+                      <div className={styles.headerActions}>
+                        <button
+                          className={styles.rollBtn}
+                          type="button"
+                          disabled={rollingDungeon || state.torches < 1}
+                          onClick={handleRollDungeon}
+                        >
+                          Roll for Dungeon
+                        </button>
+                        <button
+                          className={styles.ghostBtn}
+                          type="button"
+                          disabled={rollingDungeon}
+                          onClick={() => onReturnToTown(runId, state)}
+                        >
+                          Back to Town
+                        </button>
+                      </div>
+                    </section>
+                  )}
+
+                  {state.alive && bossDefeated && (
+                    <div className={styles.victoryPanel}>
+                      <p className={styles.victoryTitle}>
+                        {state.exitUsed ? "Out, and Breathing Air" : "The Dungeon Boss Falls"}
+                      </p>
+                      <p>
+                        {state.exitUsed
+                          ? `${character.name} climbs the ladder and shoulders the manhole aside. Whatever is still down there can stay there.`
+                          : `${character.name} stands victorious over the dungeon's master. The depths grow quiet.`}
+                      </p>
+                      {state.noExit ? (
+                        <>
+                          <p>
+                            A Portal stands open where the Boss fell — the only way out of this
+                            place.
+                          </p>
+                          <button
+                            className={styles.deathBtn}
+                            type="button"
+                            onClick={() => onExitViaPortal(runId, state)}
+                          >
+                            Step through the Portal
+                          </button>
+                        </>
+                      ) : (
                         <button
                           className={styles.deathBtn}
                           type="button"
-                          onClick={() => onExitViaPortal(runId, state)}
+                          onClick={() => onReturnToTown(runId, state)}
                         >
-                          Step through the Portal
+                          Return to Town
                         </button>
-                      </>
-                    ) : (
-                      <button
-                        className={styles.deathBtn}
-                        type="button"
-                        onClick={() => onReturnToTown(runId, state)}
-                      >
-                        Return to Town
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </main>
-          )}
+                      )}
+                    </div>
+                  )}
+                </div>
+              </main>
+            )}
 
-          {hasDungeon && (
-            <>
-              <LevelTabs
-                count={state.levels.length}
-                activeLevel={state.activeLevel}
-                onSwitchLevel={(levelIndex) => dispatch({ type: "SWITCH_LEVEL", levelIndex })}
-              />
-              <div className={styles.mapArea}>
-                <DungeonMap
-                  state={state}
-                  onDoorResolved={(segId, doorIdx, roll, wasNoisy) =>
-                    dispatch({ type: "OPEN_DOOR", segId, doorIdx, roll, wasNoisy })
-                  }
-                  onResolveLock={(segId, doorIdx, doorRoll, trapRoll, lockChoice, bladeRoll) =>
-                    dispatch({
-                      type: "RESOLVE_DOOR_LOCK",
+            {hasDungeon && (
+              <>
+                <LevelTabs
+                  count={state.levels.length}
+                  activeLevel={state.activeLevel}
+                  onSwitchLevel={(levelIndex) => dispatch({ type: "SWITCH_LEVEL", levelIndex })}
+                />
+                <div className={styles.mapArea} ref={mapAreaRef}>
+                  <DungeonMap
+                    state={state}
+                    onDoorResolved={(segId, doorIdx, roll, wasNoisy) =>
+                      dispatch({ type: "OPEN_DOOR", segId, doorIdx, roll, wasNoisy })
+                    }
+                    onResolveLock={(
                       segId,
                       doorIdx,
                       doorRoll,
                       trapRoll,
                       lockChoice,
                       bladeRoll,
-                    })
-                  }
-                  onSelectSegment={(segId) => dispatch({ type: "SELECT_SEGMENT", segId })}
-                  onSwitchLevel={(levelIndex, segId) =>
-                    dispatch({ type: "SWITCH_LEVEL", levelIndex, segId })
-                  }
-                  onTrapTriggered={triggerTrapToast}
-                />
-                <TrapToast token={trapToastToken} />
-                {!state.combat && !pendingRoomEntry && (
-                  <div className={styles.roomInspectorOverlay}>
-                    <RoomInspector
-                      key={state.selectedSegId ?? "none"}
-                      state={state}
-                      onRollSecretPassage={(segId, roll, trapRoll, bladeRoll) =>
-                        dispatch({ type: "ROLL_SECRET_PASSAGE", segId, roll, trapRoll, bladeRoll })
-                      }
-                      onRollChest={(segId, dice, trapRoll, bladeRoll) =>
-                        dispatch({ type: "ROLL_CHEST", segId, dice, trapRoll, bladeRoll })
-                      }
-                      onCollectRemains={(segId) => dispatch({ type: "COLLECT_REMAINS", segId })}
-                      onClimbOut={(segId) => dispatch({ type: "CLIMB_OUT", segId })}
-                      onTrapTriggered={triggerTrapToast}
+                      useWard,
+                    ) =>
+                      dispatch({
+                        type: "RESOLVE_DOOR_LOCK",
+                        segId,
+                        doorIdx,
+                        doorRoll,
+                        trapRoll,
+                        lockChoice,
+                        bladeRoll,
+                        useWard,
+                      })
+                    }
+                    onSelectSegment={(segId) => dispatch({ type: "SELECT_SEGMENT", segId })}
+                    onSwitchLevel={(levelIndex, segId) =>
+                      dispatch({ type: "SWITCH_LEVEL", levelIndex, segId })
+                    }
+                    onTrapTriggered={triggerTrapToast}
+                    askWard={askWard}
+                  />
+                  <TrapToast token={trapToastToken} />
+                  {wardChoice && (
+                    <TrapWardPrompt
+                      trapText={wardChoice.trapText}
+                      wardName={wardChoice.wardName}
+                      onChoose={(useWard) => {
+                        setWardChoice(null);
+                        wardChoice.answer(useWard);
+                      }}
                     />
-                  </div>
-                )}
-                {!state.combat && pendingRoomEntry && currentSeg && (
-                  <div className={styles.combatOverlay}>
-                    <div className={styles.combatOverlayInner}>
-                      <RoomEntryPrompt
-                        torches={state.torches}
-                        hasDog={state.animals.includes("Dog")}
-                        onAttack={() =>
+                  )}
+                  {!state.combat && !pendingRoomEntry && (
+                    <div className={styles.roomInspectorOverlay}>
+                      <RoomInspector
+                        key={state.selectedSegId ?? "none"}
+                        state={state}
+                        onRollSecretPassage={(segId, roll, trapRoll, bladeRoll, useWard) =>
                           dispatch({
-                            type: "RESOLVE_ROOM_ENTRY",
-                            segId: currentSeg.id,
-                            choice: "attack",
+                            type: "ROLL_SECRET_PASSAGE",
+                            segId,
+                            roll,
+                            trapRoll,
+                            bladeRoll,
+                            useWard,
                           })
                         }
-                        onMoveSilently={() =>
+                        onRollChest={(segId, dice, trapRoll, bladeRoll, useWard) =>
                           dispatch({
-                            type: "RESOLVE_ROOM_ENTRY",
-                            segId: currentSeg.id,
-                            choice: "moveSilently",
+                            type: "ROLL_CHEST",
+                            segId,
+                            dice,
+                            trapRoll,
+                            bladeRoll,
+                            useWard,
                           })
                         }
+                        onCollectRemains={(segId) => dispatch({ type: "COLLECT_REMAINS", segId })}
+                        onClimbOut={(segId) => dispatch({ type: "CLIMB_OUT", segId })}
+                        onTrapTriggered={triggerTrapToast}
+                        askWard={askWard}
                       />
                     </div>
-                  </div>
-                )}
-                {state.combat && (
-                  <div
-                    className={`${styles.combatOverlay} ${peeking ? styles.peeking : ""}`}
-                    onPointerDown={handlePeekStart}
-                    title="Hold to peek at the map"
-                  >
-                    <div className={styles.combatOverlayInner}>
-                      {pickingTeleport ? (
-                        <TeleportPicker
-                          levels={state.levels}
-                          excludeSegId={state.combat.segId}
-                          onSelect={(levelIndex, segId) => {
-                            dispatch({
-                              type: "CAST_SPELL",
-                              table: "basic",
-                              spellRoll: 3,
-                              destLevel: levelIndex,
-                              destSegId: segId,
-                            });
-                            setPickingTeleport(false);
-                          }}
-                          onCancel={() => setPickingTeleport(false)}
-                        />
-                      ) : (
-                        <CombatPanel
-                          combat={state.combat}
+                  )}
+                  {!state.combat && pendingRoomEntry && currentSeg?.monsters && (
+                    <div className={styles.combatOverlay}>
+                      <div className={styles.combatOverlayInner}>
+                        <RoomEntryPrompt
+                          monsters={currentSeg.monsters}
+                          segType={currentSeg.type}
                           hp={state.hp}
-                          maxHp={state.maxHp}
-                          weaponName={state.weapon?.name ?? character.cls.weapon}
-                          weaponFormula={state.weapon?.formula ?? character.cls.weaponDamage}
-                          armor={state.armor}
-                          spellUses={state.spellUses}
-                          isRinoceroid={character.race.name === "Rinoceroid"}
-                          isSlimemen={character.race.name === "Slimemen"}
-                          isSnakeOwner={state.animals.includes("Snake")}
-                          hasPendingPackItem={!!state.pendingPackItem}
-                          onAttack={(targetId, roll, useHorn) =>
-                            dispatch({ type: "PLAYER_ATTACK", targetId, roll, useHorn })
+                          torches={state.torches}
+                          isHalfling={state.raceName === "Halfling"}
+                          hasDog={state.animals.includes("Dog")}
+                          silenceBlocked={blocksMoveSilently(state)}
+                          alerted={!!currentSeg.alerted}
+                          onAttack={() =>
+                            dispatch({
+                              type: "RESOLVE_ROOM_ENTRY",
+                              segId: currentSeg.id,
+                              choice: "attack",
+                            })
                           }
-                          onCastSpell={(table, spellRoll, targetId) =>
-                            dispatch({ type: "CAST_SPELL", table, spellRoll, targetId })
-                          }
-                          consumables={state.consumables}
-                          onUseConsumable={(index) => dispatch({ type: "USE_CONSUMABLE", index })}
-                          onFlee={() => setPickingTeleport(true)}
-                          onResolveDamage={(absorbWith) =>
-                            dispatch({ type: "RESOLVE_DAMAGE", absorbWith })
-                          }
-                          onEngulfBody={() => dispatch({ type: "ENGULF_BODY" })}
-                          onHirelingAttack={(targetId, roll) =>
-                            dispatch({ type: "HIRELING_ATTACK", targetId, roll })
-                          }
-                          onHirelingExplode={() => dispatch({ type: "HIRELING_EXPLODE" })}
-                          {...(canRideCart
-                            ? {
-                                onRideCart: () => dispatch({ type: "RIDE_CART", roll: rollDie() }),
-                              }
-                            : {})}
-                          onAnimalAttack={(targetId) =>
-                            dispatch({ type: "ANIMAL_ATTACK", targetId })
+                          onMoveSilently={() =>
+                            dispatch({
+                              type: "RESOLVE_ROOM_ENTRY",
+                              segId: currentSeg.id,
+                              choice: "moveSilently",
+                            })
                           }
                         />
-                      )}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            </>
+                  )}
+                  {state.combat && (
+                    <div
+                      className={`${styles.combatOverlay} ${peeking ? styles.peeking : ""}`}
+                      onPointerDown={handlePeekStart}
+                      title="Hold to peek at the map"
+                    >
+                      <div className={styles.combatOverlayInner}>
+                        {pickingTeleport ? (
+                          <TeleportPicker
+                            levels={state.levels}
+                            excludeSegId={state.combat.segId}
+                            onSelect={(levelIndex, segId) => {
+                              dispatch({
+                                type: "CAST_SPELL",
+                                table: "basic",
+                                spellRoll: 3,
+                                destLevel: levelIndex,
+                                destSegId: segId,
+                              });
+                              setPickingTeleport(false);
+                            }}
+                            onCancel={() => setPickingTeleport(false)}
+                          />
+                        ) : (
+                          <CombatPanel
+                            combat={state.combat}
+                            hp={state.hp}
+                            maxHp={state.maxHp}
+                            weaponName={state.weapon?.name ?? character.cls.weapon}
+                            weaponFormula={state.weapon?.formula ?? character.cls.weaponDamage}
+                            armor={state.armor}
+                            spellUses={state.spellUses}
+                            isRinoceroid={character.race.name === "Rinoceroid"}
+                            isSlimemen={character.race.name === "Slimemen"}
+                            isSnakeOwner={state.animals.includes("Snake")}
+                            hasPendingPackItem={!!state.pendingPackItem}
+                            onAttack={(targetId, roll, useHorn) =>
+                              dispatch({ type: "PLAYER_ATTACK", targetId, roll, useHorn })
+                            }
+                            onCastSpell={(table, spellRoll, targetId) =>
+                              dispatch({ type: "CAST_SPELL", table, spellRoll, targetId })
+                            }
+                            consumables={state.consumables}
+                            onUseConsumable={(index) => dispatch({ type: "USE_CONSUMABLE", index })}
+                            onFlee={() => setPickingTeleport(true)}
+                            onResolveDamage={(absorbWith) =>
+                              dispatch({ type: "RESOLVE_DAMAGE", absorbWith })
+                            }
+                            onEngulfBody={() => dispatch({ type: "ENGULF_BODY" })}
+                            onHirelingAttack={(targetId, roll) =>
+                              dispatch({ type: "HIRELING_ATTACK", targetId, roll })
+                            }
+                            onHirelingExplode={() => dispatch({ type: "HIRELING_EXPLODE" })}
+                            {...(canRideCart
+                              ? {
+                                  onRideCart: () =>
+                                    dispatch({ type: "RIDE_CART", roll: rollDie() }),
+                                }
+                              : {})}
+                            onAnimalAttack={(targetId) =>
+                              dispatch({ type: "ANIMAL_ATTACK", targetId })
+                            }
+                          />
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {hasDungeon && (
+            <div className={styles.logRow}>
+              <RollLog entries={state.log} />
+            </div>
           )}
         </div>
 
-        {hasDungeon && (
-          <div className={styles.logRow}>
-            <RollLog entries={state.log} />
-          </div>
-        )}
-      </div>
-
-      <aside className={styles.side}>
-        {hasDungeon && (
-          <div className={styles.statsCard}>
-            <section className={styles.dungeonHeader}>
-              <p className={styles.dungeonEyebrow}>Level {state.activeLevel + 1}</p>
-              <h2 className={styles.dungeonName}>{state.dungeonName}</h2>
-              <p className={styles.dungeonEntrance}>{state.entranceFlavor}</p>
-              {state.alive && !state.combat && !state.pendingPackItem && !state.noExit && (
-                <div className={styles.headerActions}>
-                  <button
-                    className={styles.ghostBtn}
-                    type="button"
-                    onClick={() => setConfirmingRetreat(true)}
-                  >
-                    Retreat to Town
-                  </button>
-                </div>
-              )}
-              {/* Portals (issue #21): "no door to exit" -- the way out is the Boss's room, so there
+        <aside className={styles.side}>
+          {hasDungeon && (
+            <div className={styles.statsCard}>
+              <section className={styles.dungeonHeader}>
+                <p className={styles.dungeonEyebrow}>Level {state.activeLevel + 1}</p>
+                <h2 className={styles.dungeonName}>{state.dungeonName}</h2>
+                <p className={styles.dungeonEntrance}>{state.entranceFlavor}</p>
+                {state.alive && !state.combat && !state.pendingPackItem && !state.noExit && (
+                  <div className={styles.headerActions}>
+                    <button
+                      className={styles.ghostBtn}
+                      type="button"
+                      onClick={() => setConfirmingRetreat(true)}
+                    >
+                      Retreat to Town
+                    </button>
+                  </div>
+                )}
+                {/* Portals (issue #21): "no door to exit" -- the way out is the Boss's room, so there
                     is deliberately no Retreat here, only an explanation of why. */}
-              {state.alive && state.noExit && !bossDefeated && (
-                <p className={styles.dungeonEntrance}>
-                  The portal left no door behind it. The only way out is through the Boss.
-                </p>
-              )}
-            </section>
-          </div>
-        )}
+                {state.alive && state.noExit && !bossDefeated && (
+                  <p className={styles.dungeonEntrance}>
+                    The portal left no door behind it. The only way out is through the Boss.
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
 
-        <div className={styles.adventurerArea}>
-          <CharacterSheet
-            character={character}
-            torches={state.torches}
-            hp={state.hp}
-            maxHp={state.maxHp}
-            coins={state.coins}
-            treasures={state.treasures}
-            keys={state.keys}
-            weaponName={state.weapon?.name}
-            weaponFormula={state.weapon?.formula}
-            spellUses={state.spellUses}
-            maxSpellUses={state.maxSpellUses}
-            canCastOutOfCombat={hasDungeon && state.alive && !state.combat}
-            onCastSpell={(table, spellRoll) => dispatch({ type: "CAST_SPELL", table, spellRoll })}
-            monsterKills={state.monsterKills}
-            killsByName={state.killsByName}
-            hireling={state.hireling}
-            animals={state.animals}
-            mutations={state.mutations}
-            armLost={state.armLost}
-            advancedClasses={state.advancedClasses}
-            curiosities={state.curiosities}
+          <div className={styles.adventurerArea}>
+            <CharacterSheet
+              character={character}
+              torches={state.torches}
+              hp={state.hp}
+              maxHp={state.maxHp}
+              coins={state.coins}
+              treasures={state.treasures}
+              keys={state.keys}
+              weaponName={state.weapon?.name}
+              weaponFormula={state.weapon?.formula}
+              spellUses={state.spellUses}
+              maxSpellUses={state.maxSpellUses}
+              canCastOutOfCombat={hasDungeon && state.alive && !state.combat}
+              onCastSpell={(table, spellRoll) => dispatch({ type: "CAST_SPELL", table, spellRoll })}
+              monsterKills={state.monsterKills}
+              killsByName={state.killsByName}
+              hireling={state.hireling}
+              animals={state.animals}
+              mutations={state.mutations}
+              armLost={state.armLost}
+              advancedClasses={state.advancedClasses}
+              curiosities={state.curiosities}
+            />
+
+            {/* The game's most final moment, so it gets the screen's one piece of drama: a memorial
+              laid over the dead adventurer's own sheet. */}
+            {!state.alive && (
+              <div className={styles.deathOverlay} role="alert" aria-labelledby="deathTitle">
+                <h2 id="deathTitle" className={styles.deathTitle}>
+                  {state.deathCause === "combat"
+                    ? `${character.name} Has Fallen`
+                    : "The Darkness Devours You"}
+                </h2>
+                {state.dungeonName && <p className={styles.deathPlace}>in {state.dungeonName}</p>}
+                <p className={styles.deathCause}>
+                  {state.deathCause === "combat"
+                    ? `Overwhelmed in combat, ${character.name} goes down.`
+                    : `${character.name}'s torch has burned out with no way to relight it.`}{" "}
+                  The dungeon keeps what it took.
+                </p>
+                <p className={styles.deathTally}>{lifeTally(character, state)}</p>
+                {/* Focused on arrival so it's both announced and scrolled into view -- on a phone the
+                  memorial sits below the map, where a death would otherwise happen off-screen. */}
+                <button
+                  className={styles.deathBtn}
+                  type="button"
+                  onClick={onNewAdventurer}
+                  autoFocus
+                >
+                  Roll a New Adventurer
+                </button>
+                <p className={styles.deathNote}>
+                  {character.name} is laid to rest in the Graveyard.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {state.treasures > 0 && state.alive && (
+            <div className={styles.statsCard}>
+              <h3>Treasure</h3>
+              <div className={styles.treasureRow}>
+                <Die value={treasureDie} rollToken={treasureRollToken} size={36} />
+                <button
+                  className={styles.rollBtn}
+                  type="button"
+                  disabled={openingTreasure || !!state.pendingPackItem}
+                  onClick={handleOpenTreasure}
+                >
+                  Open a Treasure ({state.treasures})
+                </button>
+              </div>
+            </div>
+          )}
+
+          <Equipment
+            armor={state.armor}
+            weapon={state.weapon}
+            spareWeapons={state.spareWeapons}
+            onWield={(index) => dispatch({ type: "WIELD_WEAPON", index })}
+            spareArmor={state.spareArmor}
+            onWieldArmor={(index) => dispatch({ type: "WIELD_ARMOR", index })}
+            // "Your Hands" (issue #100) -- passed only here, never in Town, since the rule is
+            // scoped to "when exploring a dungeon."
+            twoHandedBlockReason={twoHandedBlockReason(state)}
           />
 
-          {/* The game's most final moment, so it gets the screen's one piece of drama: a memorial
-              laid over the dead adventurer's own sheet. */}
-          {!state.alive && (
-            <div className={styles.deathOverlay} role="alert" aria-labelledby="deathTitle">
-              <h2 id="deathTitle" className={styles.deathTitle}>
-                {state.deathCause === "combat"
-                  ? `${character.name} Has Fallen`
-                  : "The Darkness Devours You"}
-              </h2>
-              {state.dungeonName && <p className={styles.deathPlace}>in {state.dungeonName}</p>}
-              <p className={styles.deathCause}>
-                {state.deathCause === "combat"
-                  ? `Overwhelmed in combat, ${character.name} goes down.`
-                  : `${character.name}'s torch has burned out with no way to relight it.`}{" "}
-                The dungeon keeps what it took.
-              </p>
-              <p className={styles.deathTally}>{lifeTally(character, state)}</p>
-              {/* Focused on arrival so it's both announced and scrolled into view -- on a phone the
-                  memorial sits below the map, where a death would otherwise happen off-screen. */}
-              <button className={styles.deathBtn} type="button" onClick={onNewAdventurer} autoFocus>
-                Roll a New Adventurer
-              </button>
-              <p className={styles.deathNote}>{character.name} is laid to rest in the Graveyard.</p>
-            </div>
-          )}
-        </div>
+          <Pack
+            items={state.heldItems}
+            pendingItem={state.pendingPackItem}
+            onDiscard={(index) => dispatch({ type: "DISCARD_ITEM", index })}
+            onResolveSwap={(discardIndex) => dispatch({ type: "RESOLVE_PACK_SWAP", discardIndex })}
+            maxItems={maxHeldItemsFor(state.hireling, state.animals)}
+            consumables={state.consumables}
+            onUseConsumable={(index) => dispatch({ type: "USE_CONSUMABLE", index })}
+            onDiscardConsumable={(index) => dispatch({ type: "DISCARD_CONSUMABLE", index })}
+            inCombatContext={state.combat != null}
+          />
+        </aside>
 
-        {state.treasures > 0 && state.alive && (
-          <div className={styles.statsCard}>
-            <h3>Treasure</h3>
-            <div className={styles.treasureRow}>
-              <Die value={treasureDie} rollToken={treasureRollToken} size={36} />
-              <button
-                className={styles.rollBtn}
-                type="button"
-                disabled={openingTreasure || !!state.pendingPackItem}
-                onClick={handleOpenTreasure}
-              >
-                Open a Treasure ({state.treasures})
-              </button>
-            </div>
-          </div>
+        <Footer screenLabel="THE DUNGEON" onHardReset={onHardReset} />
+
+        {confirmingRetreat && (
+          <ConfirmDialog
+            title="Retreat to Town?"
+            message="Leaving may let monsters move back into rooms you've already cleared. Retreat anyway?"
+            confirmLabel="Retreat"
+            onConfirm={() => {
+              setConfirmingRetreat(false);
+              onReturnToTown(runId, state);
+            }}
+            onCancel={() => setConfirmingRetreat(false)}
+          />
         )}
-
-        <Equipment
-          armor={state.armor}
-          weapon={state.weapon}
-          spareWeapons={state.spareWeapons}
-          onWield={(index) => dispatch({ type: "WIELD_WEAPON", index })}
-          spareArmor={state.spareArmor}
-          onWieldArmor={(index) => dispatch({ type: "WIELD_ARMOR", index })}
-          // "Your Hands" (issue #100) -- passed only here, never in Town, since the rule is
-          // scoped to "when exploring a dungeon."
-          twoHandedBlockReason={twoHandedBlockReason(state)}
-        />
-
-        <Pack
-          items={state.heldItems}
-          pendingItem={state.pendingPackItem}
-          onDiscard={(index) => dispatch({ type: "DISCARD_ITEM", index })}
-          onResolveSwap={(discardIndex) => dispatch({ type: "RESOLVE_PACK_SWAP", discardIndex })}
-          maxItems={maxHeldItemsFor(state.hireling, state.animals)}
-          consumables={state.consumables}
-          onUseConsumable={(index) => dispatch({ type: "USE_CONSUMABLE", index })}
-          onDiscardConsumable={(index) => dispatch({ type: "DISCARD_CONSUMABLE", index })}
-          inCombatContext={state.combat != null}
-        />
-      </aside>
-
-      <Footer screenLabel="THE DUNGEON" onHardReset={onHardReset} />
-
-      {confirmingRetreat && (
-        <ConfirmDialog
-          title="Retreat to Town?"
-          message="Leaving may let monsters move back into rooms you've already cleared. Retreat anyway?"
-          confirmLabel="Retreat"
-          onConfirm={() => {
-            setConfirmingRetreat(false);
-            onReturnToTown(runId, state);
-          }}
-          onCancel={() => setConfirmingRetreat(false)}
-        />
-      )}
-    </div>
+      </div>
+    </>
   );
 }
