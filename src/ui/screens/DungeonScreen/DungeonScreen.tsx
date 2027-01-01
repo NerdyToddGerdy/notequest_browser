@@ -454,7 +454,7 @@ export function DungeonScreen({
         <div className={`${styles.leftCol} screen-sheet`}>
           <header className="screen-wordmark">
             <h1>
-              <small>GerdQuest</small>
+              <small>GerdQuest</small>{" "}
               Realm of Depths
             </h1>
           </header>

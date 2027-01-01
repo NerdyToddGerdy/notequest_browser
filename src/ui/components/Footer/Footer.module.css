@@ -1,4 +1,5 @@
 .credit {
+  margin-top: 24px; /* clear of the sheets of paper above */
   display: flex;
   flex-wrap: wrap;
   align-items: center;

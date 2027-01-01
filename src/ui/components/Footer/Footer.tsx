@@ -34,8 +34,8 @@ export function Footer({ screenLabel, onHardReset }: FooterProps) {
     <footer className={styles.credit}>
       <p>GERDQUEST: REALM OF DEPTHS · {screenLabel}</p>
       <p className={styles.creditSub}>
-        GerdQuest: Realm of Depths is an unofficial fan-made adaptation of NoteQuest, created by
-        Tiago Junges. Support the original on{" "}
+        GerdQuest: Realm of Depths is a solo dungeon crawler played with dice. It is an unofficial
+        fan-made adaptation of NoteQuest, created by Tiago Junges. Support the original on{" "}
         <a
           className={styles.creditLink}
           href="https://www.drivethrurpg.com/en/product/365859/notequest-expanded-world?src=also_purchased"
