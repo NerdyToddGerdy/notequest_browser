@@ -162,10 +162,10 @@
 }
 .realmEyebrow {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   margin: 0 0 8px;
 }
 .realmFlavor {

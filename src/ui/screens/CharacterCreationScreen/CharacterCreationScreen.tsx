@@ -23,6 +23,7 @@ import type {
 } from "../../../data/types.ts";
 import { revealDelay } from "../../rollTiming.ts";
 import { Footer } from "../../components/Footer/Footer.tsx";
+import { AdventurerSketch } from "../../components/AdventurerSketch/AdventurerSketch.tsx";
 import styles from "./CharacterCreationScreen.module.css";
 
 const STARTING_TORCHES = 10;
@@ -262,11 +263,18 @@ export function CharacterCreationScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spellRequirements]);
 
+  const missing = [
+    !hasName && "a name",
+    race.entry === null && "a race roll",
+    cls.entry === null && "a class roll",
+    !spellsSatisfied && "your spell rolls",
+  ].filter((item): item is string => Boolean(item));
+
   const beginStatusText =
     sealed && race.entry && cls.entry
       ? `${name.trim()}, the ${race.entry.name} ${cls.entry.name} — ${computeTotalHp(race.entry, cls.entry)} HP, ${STARTING_TORCHES} torches, ${STARTING_COINS} coins. The town awaits.`
-      : !sealed && !hasName && (race.entry || cls.entry)
-        ? "Name your adventurer before setting out."
+      : missing.length > 0
+        ? `Still needed: ${missing.join(", ")}.`
         : "";
 
   return (
@@ -337,6 +345,7 @@ export function CharacterCreationScreen({
                       type="button"
                       className={climate === key ? styles.raceTableBtnActive : styles.raceTableBtn}
                       data-testid={`climate-${key}`}
+                      aria-pressed={climate === key}
                       disabled={sealed}
                       onClick={() => setClimate(key)}
                     >
@@ -359,6 +368,7 @@ export function CharacterCreationScreen({
                     type="button"
                     className={raceTable === key ? styles.raceTableBtnActive : styles.raceTableBtn}
                     data-testid={`race-table-${key}`}
+                    aria-pressed={raceTable === key}
                     disabled={sealed}
                     onClick={() => handleSelectRaceTable(key)}
                   >
@@ -366,16 +376,21 @@ export function CharacterCreationScreen({
                   </button>
                 ))}
               </div>
-              <DicePool values={race.values} rollToken={race.rollToken} />
-              <button
-                className={styles.rollBtn}
-                type="button"
-                data-testid="race-roll-btn"
-                disabled={race.revealing || sealed}
-                onClick={handleRollRace}
-              >
-                {race.entry ? "Reroll Race" : "Roll for Race"}
-              </button>
+              <div className={styles.rollRow}>
+                <div>
+                  <DicePool values={race.values} rollToken={race.rollToken} />
+                  <button
+                    className={styles.rollBtn}
+                    type="button"
+                    data-testid="race-roll-btn"
+                    disabled={race.revealing || sealed}
+                    onClick={handleRollRace}
+                  >
+                    {race.entry ? "Reroll Race" : "Roll for Race"}
+                  </button>
+                </div>
+                <AdventurerSketch kind="race" name={race.entry?.name ?? null} />
+              </div>
               {race.entry && (
                 <div className={styles.resultCard} data-testid="race-result">
                   <p className={styles.resultName}>
@@ -396,16 +411,21 @@ export function CharacterCreationScreen({
               <h2 className={styles.trackTitle}>
                 <span className={styles.trackIndex}>2d6</span>Class
               </h2>
-              <DicePool values={cls.values} rollToken={cls.rollToken} />
-              <button
-                className={styles.rollBtn}
-                type="button"
-                data-testid="class-roll-btn"
-                disabled={cls.revealing || sealed}
-                onClick={handleRollClass}
-              >
-                {cls.entry ? "Reroll Class" : "Roll for Class"}
-              </button>
+              <div className={styles.rollRow}>
+                <div>
+                  <DicePool values={cls.values} rollToken={cls.rollToken} />
+                  <button
+                    className={styles.rollBtn}
+                    type="button"
+                    data-testid="class-roll-btn"
+                    disabled={cls.revealing || sealed}
+                    onClick={handleRollClass}
+                  >
+                    {cls.entry ? "Reroll Class" : "Roll for Class"}
+                  </button>
+                </div>
+                <AdventurerSketch kind="class" name={cls.entry?.name ?? null} />
+              </div>
               {cls.entry && (
                 <div className={styles.resultCard} data-testid="class-result">
                   <p className={styles.resultName}>
@@ -523,11 +543,17 @@ export function CharacterCreationScreen({
               type="button"
               data-testid="begin-btn"
               disabled={!canBegin}
+              aria-describedby="begin-status"
               onClick={() => handleBegin()}
             >
               {sealed ? "Character Sealed" : "Set Out for Town"}
             </button>
-            <p className={styles.beginStatus} data-testid="begin-status" aria-live="polite">
+            <p
+              id="begin-status"
+              className={styles.beginStatus}
+              data-testid="begin-status"
+              aria-live="polite"
+            >
               {beginStatusText}
             </p>
           </footer>

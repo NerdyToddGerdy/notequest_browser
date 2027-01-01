@@ -89,6 +89,7 @@
   font-style: italic;
   color: var(--ink-soft);
   font-size: 0.95rem;
+  max-width: 100%;
 }
 .required {
   color: var(--danger);
@@ -105,25 +106,28 @@
   padding: 2px 4px;
   width: 190px;
   max-width: 40vw;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 .nameLine input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .nameLine input::placeholder {
-  color: #9c8c72;
+  color: #6a5a45;
 }
 
 .nameRollBtn {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.74rem;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   background: transparent;
-  border: 1px solid var(--parchment-3);
+  border: 1px solid #8a6a2c;
   border-radius: 3px;
-  padding: 4px 8px;
+  min-height: 32px;
+  padding: 4px 10px;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -184,14 +188,15 @@
 }
 .raceTableBtn {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--ink-soft);
   background: transparent;
-  border: 1px solid var(--parchment-3);
+  border: 1px solid #8a6a2c;
   border-radius: 3px;
-  padding: 4px 8px;
+  min-height: 32px;
+  padding: 4px 10px;
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -212,9 +217,26 @@
 }
 .raceTableBtnActive {
   composes: raceTableBtn;
-  color: var(--gold);
-  border-color: var(--gold);
-  background: rgba(184, 134, 47, 0.08);
+  color: var(--parchment);
+  border-color: var(--gold-ink);
+  background: var(--gold-ink);
+}
+.raceTableBtnActive:hover:not(:disabled) {
+  color: var(--parchment);
+  background: var(--gold-ink);
+}
+@media (pointer: coarse) {
+  .nameRollBtn,
+  .raceTableBtn {
+    min-height: 44px;
+  }
+}
+
+/* A roll's dice and button, with its ink sketch in the space beside them. */
+.rollRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .trackTitle {
@@ -231,9 +253,9 @@
 }
 .trackIndex {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   letter-spacing: 0.02em;
-  color: var(--gold);
+  color: var(--gold-ink);
   border: 1px solid var(--gold);
   border-radius: 3px;
   padding: 2px 6px;
@@ -330,7 +352,7 @@
   font-weight: 700;
   font-size: 0.95rem;
   margin: 0;
-  color: var(--danger);
+  color: var(--danger-ink);
   font-variant-numeric: tabular-nums;
 }
 .resultAbility {
@@ -387,8 +409,8 @@
 }
 .spellTag {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--gold);
+  font-size: 0.74rem;
+  color: var(--gold-ink);
 }
 
 .ledger {
@@ -432,6 +454,14 @@
   padding: 15px 18px;
   font-size: 0.95rem;
   letter-spacing: 0.08em;
+}
+/* Waiting on something: plain ink on paper with a dashed edge, not a faded button. */
+.beginBtn:disabled {
+  opacity: 1;
+  color: var(--ink-soft);
+  background: var(--parchment-2);
+  border: 1px dashed var(--ink-soft);
+  box-shadow: none;
 }
 .beginStatus {
   text-align: center;

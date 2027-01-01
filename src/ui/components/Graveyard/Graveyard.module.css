@@ -110,9 +110,9 @@
 }
 .kills {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   letter-spacing: 0.02em;
-  color: var(--gold);
+  color: var(--gold-ink);
   white-space: nowrap;
 }
 .cause {

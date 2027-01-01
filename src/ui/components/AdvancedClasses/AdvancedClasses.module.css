@@ -43,10 +43,10 @@
    (`.cityEyebrow`, the wordmark's series prefix). */
 .groupHeading {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   margin: 4px 0 8px;
 }
 /* The first group starts flush -- the panel heading above it is separation enough. */

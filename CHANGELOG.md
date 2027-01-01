@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.10.0] - 2026-12-31
+
+### Added
+
+- **Ink sketches on the Adventurer's Ledger.** The space beside the Race and Class dice now draws
+  what you rolled: every race on every table, and each class's tool of the trade.
+
+### Changed
+
+- Small gold labels on paper are darker and a little larger throughout the game, so they can be read.
+- The chosen race table and homeland are filled in, not just tinted. On touchscreens those buttons
+  are bigger.
+- The "More from Nerdy Gerdy" link at the foot of every screen is easier to tap.
+- "Set Out for Town" stays readable while it waits, and the line under it says what is still needed.
+
+### Fixed
+
+- The Random Name button no longer hangs off the sheet on narrow screens.
+
 ## [4.9.0] - 2026-12-30
 
 ### Added
