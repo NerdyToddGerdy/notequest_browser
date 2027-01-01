@@ -11,7 +11,8 @@
 @media (max-width: 900px) {
   /* No full-height cell to fill once stacked, so it needs an explicit height again. */
   .mapSvg {
-    height: min(46vh, 480px);
+    /* As tall as the explored land needs: a two-hex map no longer floats in a screen of blank paper. */
+    height: clamp(240px, calc(84vw / var(--map-shape, 1)), min(46vh, 480px));
     flex: none;
   }
 }
@@ -115,4 +116,14 @@
   paint-order: stroke;
   stroke: rgba(0, 0, 0, 0.55);
   stroke-width: 2.5px;
+}
+
+/* Land nobody has walked yet: the chart's own hex grid, in faint ink. */
+.uncharted {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1px;
+  stroke-dasharray: 3 5;
+  opacity: 0.3;
+  pointer-events: none;
 }
