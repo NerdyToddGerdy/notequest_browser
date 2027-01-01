@@ -281,7 +281,7 @@ export function CharacterCreationScreen({
     <div className={styles.page}>
       <header className={styles.wordmark}>
         <h1>
-          <small>GerdQuest</small>
+          <small>GerdQuest</small>{" "}
           Realm of Depths
         </h1>
       </header>

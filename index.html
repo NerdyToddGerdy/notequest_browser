@@ -4,16 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>GerdQuest: Realm of Depths</title>
+    <title>GerdQuest: Realm of Depths, Solo Dice Crawler</title>
+    <link rel="canonical" href="https://nerdytoddgerdy.github.io/notequest_browser/">
     <meta
       name="description"
-      content="A free solo dungeon crawler played with dice, in your browser. Roll a hero, cross the world and see how deep you get. An unofficial fan adaptation of NoteQuest."
+      content="A free solo dice dungeon crawler in your browser. Roll a hero, cross the world and see how deep you get. An unofficial fan version of NoteQuest."
     />
+    <meta property="og:site_name" content="Nerdy Gerdy Games">
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="GerdQuest: Realm of Depths" />
+    <meta property="og:title" content="GerdQuest: Realm of Depths, Solo Dice Crawler" />
     <meta
       property="og:description"
-      content="A solo dungeon crawler played with dice. Roll a hero, cross the world and see how deep you get."
+      content="A free solo dice dungeon crawler in your browser. Roll a hero, cross the world and see how deep you get. An unofficial fan version of NoteQuest."
     />
     <meta property="og:url" content="https://nerdytoddgerdy.github.io/notequest_browser/" />
     <meta property="og:image" content="https://nerdytoddgerdy.github.io/notequest_browser/og.jpg" />
@@ -24,9 +26,35 @@
       content="A torchlit character sheet, the Adventurer's Ledger, waiting for its race and class rolls."
     />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoGame",
+      "name": "GerdQuest: Realm of Depths",
+      "url": "https://nerdytoddgerdy.github.io/notequest_browser/",
+      "description": "A solo dungeon crawler played with dice. Roll a hero, cross the world and see how deep you get.",
+      "isBasedOn": {
+        "@type": "CreativeWork",
+        "name": "NoteQuest",
+        "author": {
+          "@type": "Person",
+          "name": "Tiago Junges"
+        }
+      }
+    }
+    </script>
+    <style>html { background: #0a0807; }</style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app starts, which replaces it. -->
+      <main style="max-width:36em;margin:0 auto;padding:48px 20px;font:18px/1.5 Georgia,serif;color:#e9dcc0">
+        <h1>GerdQuest: Realm of Depths</h1>
+        <p>A solo dungeon crawler played with dice. Roll a hero, cross the world and see how deep you get.</p>
+        <p>It is an unofficial fan-made adaptation of NoteQuest, created by Tiago Junges.</p>
+        <p><a href="https://nerdygerdy.net/" style="color:inherit">More from Nerdy Gerdy</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
