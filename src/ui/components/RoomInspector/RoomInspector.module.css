@@ -33,10 +33,10 @@
 }
 .label {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   display: block;
   margin-bottom: 2px;
 }

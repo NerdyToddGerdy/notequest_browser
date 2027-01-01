@@ -93,10 +93,10 @@
    .dungeonEyebrow/.dungeonName pairing for the dungeon's own generated name. */
 .cityEyebrow {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   margin: 0 0 4px;
 }
 
@@ -232,10 +232,10 @@
 }
 .actionCost {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.74rem;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .actionDesc {
   font-family: var(--font-body);

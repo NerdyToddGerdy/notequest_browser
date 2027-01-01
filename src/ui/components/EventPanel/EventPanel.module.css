@@ -8,10 +8,10 @@
 
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   margin: 0 0 8px;
 }
 
@@ -188,10 +188,10 @@
 }
 .tag {
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: 0.68rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   border: 1px solid var(--gold);
   border-radius: 2px;
   padding: 1px 5px;

@@ -164,7 +164,7 @@
   display: block;
 }
 .typeStaircase .roomIcon {
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .typeEntrance .roomIcon {
   color: var(--torch-core);
@@ -180,8 +180,8 @@
   top: -9px;
   left: -9px;
   font-family: var(--font-mono);
-  font-size: 0.58rem;
-  color: var(--gold);
+  font-size: 0.68rem;
+  color: var(--gold-ink);
   background: var(--parchment);
   border: 1px solid var(--gold);
   border-radius: 3px;
@@ -303,7 +303,7 @@
   height: 26px;
   padding: 0;
   border-radius: 50%;
-  color: var(--gold);
+  color: var(--gold-ink);
   background: var(--parchment);
   border: 2px solid var(--gold);
   cursor: pointer;

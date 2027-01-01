@@ -111,17 +111,17 @@
   white-space: nowrap;
 }
 .statusUnfinished {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .statusCleared {
-  color: #6fae6f;
+  color: #2f5a2f;
 }
 
 .remains {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   letter-spacing: 0.02em;
-  color: var(--gold);
+  color: var(--gold-ink);
   white-space: nowrap;
 }
 

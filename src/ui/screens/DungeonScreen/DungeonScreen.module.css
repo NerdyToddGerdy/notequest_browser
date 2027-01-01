@@ -269,8 +269,8 @@
 }
 .dieBadge {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--gold);
+  font-size: 0.74rem;
+  color: var(--gold-ink);
   border: 1px solid var(--gold);
   border-radius: 3px;
   padding: 2px 6px;
@@ -364,10 +364,10 @@
 }
 .dungeonEyebrow {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   margin: 0 0 6px;
 }
 .dungeonName {

@@ -78,7 +78,7 @@
   border-radius: 2px;
 }
 .statClickable:hover .statValue {
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .statClickable:focus-visible {
   outline: 2px solid var(--focus);
@@ -113,10 +113,10 @@
 
 .spellsHeading {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-ink);
   margin: 0 0 6px;
 }
 .spellList {

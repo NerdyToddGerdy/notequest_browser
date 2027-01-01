@@ -35,8 +35,10 @@
 }
 
 .homeLink {
-  display: inline-block;
-  padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* a thumb-sized target */
+  padding: 0 8px;
   color: var(--gold);
   text-underline-offset: 2px;
 }
