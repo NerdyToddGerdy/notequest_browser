@@ -42,6 +42,31 @@ export interface HexMapProps {
   onFocusKeyChange: (key: string) => void;
 }
 
+/** Faint empty hexes across the rest of the paper, lined up with the real ones (see `axialToPixel`). */
+function UnchartedGrid() {
+  const w = HEX_SIZE * Math.sqrt(3);
+  const h = HEX_SIZE * 3;
+  const y = (part: number) => (h * part) / 6;
+  const d = `M${w / 2} 0V${y(1)}L0 ${y(2)}V${y(4)}L${w / 2} ${y(5)}V${h}M${w / 2} ${y(1)}L${w} ${y(2)}V${y(4)}L${w / 2} ${y(5)}`;
+  return (
+    <g aria-hidden="true">
+      <defs>
+        <pattern id="uncharted-hexes" width={w} height={h} patternUnits="userSpaceOnUse">
+          <path d={d} className={styles.uncharted} />
+        </pattern>
+      </defs>
+      <rect
+        x={-6000}
+        y={-6000}
+        width={12000}
+        height={12000}
+        fill="url(#uncharted-hexes)"
+        pointerEvents="none"
+      />
+    </g>
+  );
+}
+
 /**
  * The World's hex map: drawing every known hex with its badges, wheel/pinch zoom, drag-to-pan, and
  * keyboard play. Split out of `WorldScreen.tsx` (issue #144) unchanged -- what a click on a hex
@@ -221,6 +246,7 @@ export function HexMap({
       <svg
         ref={svgRef}
         className={styles.mapSvg}
+        style={{ "--map-shape": naturalViewBox.w / naturalViewBox.h } as React.CSSProperties}
         viewBox={viewBox}
         preserveAspectRatio="xMidYMid meet"
         onPointerDown={handlePointerDown}
@@ -229,6 +255,7 @@ export function HexMap({
         onPointerCancel={handlePointerUp}
         onClickCapture={handleClickCapture}
       >
+        <UnchartedGrid />
         {pixels.map(({ coord, pixel }) => {
           const tile = world.tiles[hexKey(coord)]!;
           const isPlayer = coord.q === world.player.q && coord.r === world.player.r;

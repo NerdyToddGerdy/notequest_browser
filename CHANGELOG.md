@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.10.1] - 2026-12-31
+
+### Changed
+
+- **The world map looks like a chart from the first step.** Land you have not explored shows as a
+  faint hex grid, and on phones the map is only as tall as the land you know.
+
 ## [4.10.0] - 2026-12-31
 
 ### Added
